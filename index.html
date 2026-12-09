@@ -1,0 +1,143 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sallu Movie Mela</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101114;color:white;font-family:Arial}
+header{text-align:center;padding:20px;background:#1b1c22;border-bottom:2px solid #e6b84c}
+.logo{font-size:25px;color:#e6b84c;font-weight:bold}
+header p{color:#aaa;font-size:12px}
+input{display:block;width:90%;max-width:500px;margin:15px auto;padding:13px;border:0;border-radius:8px;background:#282a32;color:white}
+nav{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;padding:10px}
+button{padding:10px 14px;background:#282a32;color:white;border:1px solid #444;border-radius:7px}
+button.active{background:#e6b84c;color:black}
+h2{margin:20px 14px}
+#movies{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;padding:12px}
+.movie{background:#202129;border-radius:9px;overflow:hidden}
+.movie img{width:100%;aspect-ratio:2/3;object-fit:cover}
+.movie h3{font-size:14px;padding:0 9px}
+.movie p{font-size:12px;color:#aaa;padding:0 9px}
+.movie button{margin:0 9px 12px}
+#status{text-align:center;color:#aaa;padding:15px}
+footer{text-align:center;padding:25px;color:#aaa;font-size:12px}
+#modal{display:none;position:fixed;inset:0;background:#000e;overflow:auto;padding:20px}
+.box{background:#202129;padding:20px;max-width:500px;margin:30px auto;border-radius:12px}
+.box img{width:120px;float:left;margin-right:15px}
+@media(min-width:700px){#movies{grid-template-columns:repeat(5,1fr)}}
+</style>
+</head>
+<body>
+
+<header>
+<div class="logo">🎬 SALLU MOVIE MELA</div>
+<p>TAMIL | TELUGU | HINDI | BANGLA</p>
+</header>
+
+<input id="search" placeholder="Search Movies...">
+
+<nav>
+<button class="active" onclick="load('all',this)">All</button>
+<button onclick="load('ta',this)">Tamil</button>
+<button onclick="load('te',this)">Telugu</button>
+<button onclick="load('hi',this)">Hindi</button>
+<button onclick="load('bn',this)">Bangla</button>
+</nav>
+
+<h2>🔥 Latest Movies</h2>
+<div id="status">Loading...</div>
+<div id="movies"></div>
+
+<div id="modal">
+<div class="box">
+<button onclick="modal.style.display='none'">CLOSE ✕</button>
+<div id="details"></div>
+</div>
+</div>
+
+<footer>
+© 2026 Sallu Movie Mela
+<br>Movie information powered by TMDB.
+Not endorsed or certified by TMDB.
+</footer>
+
+<script>
+const KEY="YOUR_TMDB_API_KEY";
+const API="https://api.themoviedb.org/3";
+const IMG="https://image.tmdb.org/t/p/w500";
+let data=[];
+
+async function load(lang,btn){
+if(btn){
+document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+btn.classList.add("active");
+}
+status.textContent="Loading Movies...";
+movies.innerHTML="";
+try{
+let path=lang==="all"?"/movie/now_playing?region=BD":
+"/discover/movie?with_original_language="+lang+"&sort_by=primary_release_date.desc";
+let r=await fetch(API+path+"&api_key="+KEY);
+if(!r.ok)throw Error();
+let d=await r.json();
+data=d.results||[];
+show(data);
+status.textContent=data.length+" Movies Found";
+}catch(e){
+status.textContent="TMDB API Key বসাও।";
+}
+}
+
+function show(list){
+movies.innerHTML="";
+list.forEach(m=>{
+let card=document.createElement("div");
+card.className="movie";
+let img=document.createElement("img");
+img.src=m.poster_path?IMG+m.poster_path:"";
+img.loading="lazy";
+let h=document.createElement("h3");
+h.textContent=m.title||"Unknown";
+let p=document.createElement("p");
+p.textContent=m.release_date||"";
+let b=document.createElement("button");
+b.textContent="Details";
+b.onclick=()=>detail(m.id);
+card.append(img,h,p,b);
+movies.append(card);
+});
+}
+
+async function detail(id){
+modal.style.display="block";
+details.textContent="Loading...";
+try{
+let r=await fetch(API+"/movie/"+id+"?api_key="+KEY);
+let m=await r.json();
+details.innerHTML="";
+let img=document.createElement("img");
+img.src=m.poster_path?IMG+m.poster_path:"";
+let h=document.createElement("h2");
+h.textContent=m.title;
+let p=document.createElement("p");
+p.textContent=m.overview||"No description";
+let d=document.createElement("p");
+d.textContent="Release: "+(m.release_date||"Unknown");
+let rating=document.createElement("p");
+rating.textContent="Rating: "+m.vote_average;
+details.append(img,h,p,d,rating);
+}catch(e){details.textContent="Details unavailable";}
+}
+
+search.oninput=()=>{
+let q=search.value.toLowerCase();
+show(data.filter(m=>(m.title||"").toLowerCase().includes(q)));
+};
+
+load("all");
+</script>
+</body>
+</html>
