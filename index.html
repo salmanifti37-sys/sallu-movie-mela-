@@ -1,4 +1,4 @@
- 
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#09090d">
 <meta name="description" content="Discover movies on Sallu Movie Mela.">
 <title>Sallu Movie Mela — Premium</title>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <style>
@@ -111,9 +112,16 @@ input:focus,select:focus,textarea:focus{
 .watch{
  display:block;text-align:center;text-decoration:none;
  background:var(--red);color:white;
- padding:10px;border-radius:8px;
+ padding:11px;border-radius:8px;
  font-size:12px;font-weight:bold;margin-top:10px;
 }
+.trailer-btn{
+ display:block;width:100%;text-align:center;
+ background:#292936;color:white;
+ padding:11px;border-radius:8px;
+ font-size:12px;font-weight:bold;margin-top:8px;
+}
+.trailer-btn:hover{background:#414151}
 .actions{display:flex;gap:6px;margin-top:9px}
 .actions button{flex:1;font-size:11px;padding:8px}
 #adminPanel{
@@ -135,7 +143,7 @@ input:focus,select:focus,textarea:focus{
 }
 .modal{
  display:none;position:fixed;inset:0;z-index:30;
- background:#000d;overflow:auto;padding:20px;
+ background:#000e;overflow:auto;padding:20px;
 }
 .modal-box{
  max-width:650px;margin:8vh auto;
@@ -148,6 +156,15 @@ input:focus,select:focus,textarea:focus{
 }
 .close{
  float:right;background:#333;padding:7px 12px;
+}
+.player-wrap{
+ position:relative;width:100%;
+ padding-top:56.25%;margin-top:18px;
+ background:#000;border-radius:10px;overflow:hidden;
+}
+.player-wrap iframe{
+ position:absolute;inset:0;
+ width:100%;height:100%;border:0;
 }
 footer{
  text-align:center;padding:25px;color:#777;
@@ -162,6 +179,9 @@ footer{
  #movies{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  .form-grid{grid-template-columns:1fr}
  .full{grid-column:auto}
+ .modal{padding:10px}
+ .modal-box{margin:5vh auto;padding:15px}
+ .modal-box img{width:100px}
 }
 </style>
 </head>
@@ -221,11 +241,15 @@ footer{
    <button onclick="logout()" class="secondary">Logout</button>
    <hr style="border-color:#333;margin:20px 0">
 
-   <h3 id="formHeading">Add / Edit Movie</h3>
+   <h3 id="formHeading">Add New Movie</h3>
+
    <form id="movieForm">
     <div class="form-grid">
+
      <input id="title" class="full" placeholder="Movie Name" required>
+
      <input id="year" type="number" placeholder="Release Year">
+
      <select id="movieLanguage">
       <option>Bangla</option>
       <option>Hindi</option>
@@ -234,10 +258,17 @@ footer{
       <option>English</option>
       <option>Other</option>
      </select>
+
      <input id="poster" class="full" type="url" placeholder="Poster URL (https://...)">
+
      <textarea id="description" class="full" rows="4" placeholder="Movie Description"></textarea>
-     <input id="download" class="full" type="url" placeholder="Authorized Watch URL">
+
+     <input id="download" class="full" type="url" placeholder="WATCH NOW Link (Authorized URL)">
+
+     <input id="trailer" class="full" type="url" placeholder="TRAILER WATCH YouTube Link">
+
     </div>
+
     <br>
     <button type="submit" id="saveButton">Save Movie</button>
     <button type="button" class="secondary" onclick="resetForm()">Clear</button>
@@ -248,6 +279,7 @@ footer{
  </section>
 </main>
 
+<!-- Movie Details -->
 <div class="modal" id="detailModal" onclick="if(event.target===this)closeDetails()">
  <div class="modal-box">
   <button class="close" onclick="closeDetails()">✕</button>
@@ -255,8 +287,32 @@ footer{
   <h2 id="detailTitle"></h2>
   <p id="detailMeta" class="meta"></p>
   <p id="detailDescription"></p>
-  <a id="detailWatch" class="watch" target="_blank" rel="noopener noreferrer">Watch Movie</a>
+
+  <a id="detailWatch" class="watch" target="_blank" rel="noopener noreferrer">
+   ▶ WATCH NOW ↗
+  </a>
+
+  <button id="detailTrailer" class="trailer-btn">
+   🎬 TRAILER WATCH
+  </button>
+
   <div style="clear:both"></div>
+ </div>
+</div>
+
+<!-- Trailer Player -->
+<div class="modal" id="trailerModal" onclick="if(event.target===this)closeTrailer()">
+ <div class="modal-box">
+  <button class="close" onclick="closeTrailer()">✕</button>
+  <h2>🎬 Watch Trailer</h2>
+  <div class="player-wrap">
+   <iframe id="trailerFrame"
+    src=""
+    title="Movie Trailer"
+    allow="autoplay; encrypted-media; picture-in-picture"
+    allowfullscreen>
+   </iframe>
+  </div>
  </div>
 </div>
 
@@ -280,6 +336,31 @@ function safeUrl(value){
  try{
   const u=new URL(value);
   return u.protocol==="https:"?u.href:"";
+ }catch{return ""}
+}
+
+function safeYouTubeEmbed(value){
+ try{
+  const u=new URL(value);
+  let id="";
+
+  if(u.hostname==="youtu.be"){
+   id=u.pathname.split("/")[1];
+  }else if(
+   ["youtube.com","www.youtube.com","m.youtube.com"].includes(u.hostname)
+  ){
+   if(u.pathname==="/watch"){
+    id=u.searchParams.get("v");
+   }else if(u.pathname.startsWith("/embed/")){
+    id=u.pathname.split("/")[2];
+   }else if(u.pathname.startsWith("/shorts/")){
+    id=u.pathname.split("/")[2];
+   }
+  }
+
+  if(!id||!/^[a-zA-Z0-9_-]{11}$/.test(id))return "";
+
+  return "https://www.youtube-nocookie.com/embed/"+id;
  }catch{return ""}
 }
 
@@ -308,7 +389,7 @@ async function loadMovies(){
  .select("*").order("created_at",{ascending:false});
 
  if(error){
-  $("status").textContent="Could not load movies.";
+  $("status").textContent="Could not load movies. Check database settings.";
   $("movies").innerHTML='<div class="empty">Database connection error. Please try again.</div>';
   console.error(error);
   return;
@@ -338,18 +419,40 @@ function renderMovies(){
  filtered.forEach(m=>{
   const poster=safeUrl(m.poster_url)||FALLBACK;
   const download=safeUrl(m.download_url);
+  const trailer=safeYouTubeEmbed(m.trailer_url);
 
   const card=document.createElement("div");
   card.className="movie";
 
   card.innerHTML=`
    <img class="poster" src="${esc(poster)}" alt="${esc(m.title)}" loading="lazy">
+
    <div class="movie-info">
     <h3>${esc(m.title)}</h3>
-    <div class="meta">${esc(m.language||"Other")} · ${esc(m.release_year||"Year N/A")}</div>
-    <p class="description">${esc(m.description||"No description available.")}</p>
-    <button class="secondary details-btn" style="width:100%;margin-top:8px">View Details</button>
-    ${download?`<a class="watch" href="${esc(download)}" target="_blank" rel="noopener noreferrer">Watch / Download ↗</a>`:""}
+
+    <div class="meta">
+     ${esc(m.language||"Other")} · ${esc(m.release_year||"Year N/A")}
+    </div>
+
+    <p class="description">
+     ${esc(m.description||"No description available.")}
+    </p>
+
+    <button class="secondary details-btn" style="width:100%;margin-top:8px">
+     View Details
+    </button>
+
+    ${download?`
+     <a class="watch" href="${esc(download)}"
+      target="_blank" rel="noopener noreferrer">
+      ▶ WATCH NOW ↗
+     </a>`:""}
+
+    ${trailer?`
+     <button class="trailer-btn">
+      🎬 TRAILER WATCH
+     </button>`:""}
+
     ${isAdmin?`
      <div class="actions">
       <button class="secondary edit-btn">Edit</button>
@@ -358,6 +461,10 @@ function renderMovies(){
    </div>`;
 
   card.querySelector(".details-btn").onclick=()=>showDetails(m);
+
+  if(trailer){
+   card.querySelector(".trailer-btn").onclick=()=>showTrailer(m.trailer_url);
+  }
 
   if(isAdmin){
    card.querySelector(".edit-btn").onclick=()=>editMovie(m);
@@ -375,8 +482,13 @@ function showDetails(m){
  $("detailDescription").textContent=m.description||"No description available.";
 
  const link=safeUrl(m.download_url);
+ const trailer=safeYouTubeEmbed(m.trailer_url);
+
  $("detailWatch").style.display=link?"block":"none";
  if(link)$("detailWatch").href=link;
+
+ $("detailTrailer").style.display=trailer?"block":"none";
+ $("detailTrailer").onclick=()=>showTrailer(m.trailer_url);
 
  $("detailModal").style.display="block";
 }
@@ -385,8 +497,28 @@ function closeDetails(){
  $("detailModal").style.display="none";
 }
 
+function showTrailer(link){
+ const embed=safeYouTubeEmbed(link);
+
+ if(!embed){
+  alert("Invalid YouTube trailer link.");
+  return;
+ }
+
+ $("trailerFrame").src=embed+"?autoplay=1";
+ $("trailerModal").style.display="block";
+}
+
+function closeTrailer(){
+ $("trailerModal").style.display="none";
+ $("trailerFrame").src="";
+}
+
 document.addEventListener("keydown",e=>{
- if(e.key==="Escape")closeDetails();
+ if(e.key==="Escape"){
+  closeDetails();
+  closeTrailer();
+ }
 });
 
 $("search").addEventListener("input",renderMovies);
@@ -403,6 +535,7 @@ async function checkAdmin(user){
   console.error(error);
   return false;
  }
+
  return !!data;
 }
 
@@ -441,6 +574,7 @@ function showAdmin(){
 
 async function logout(){
  await db.auth.signOut();
+
  currentUser=null;
  isAdmin=false;
 
@@ -450,13 +584,16 @@ async function logout(){
 
  resetForm();
  $("message").textContent="Logged out.";
+
  renderMovies();
 }
 
 function resetForm(){
  $("movieForm").reset();
+
  editingId=null;
- $("formHeading").textContent="Add / Edit Movie";
+
+ $("formHeading").textContent="Add New Movie";
  $("saveButton").textContent="Save Movie";
 }
 
@@ -469,18 +606,22 @@ function editMovie(m){
  $("poster").value=m.poster_url||"";
  $("description").value=m.description||"";
  $("download").value=m.download_url||"";
+ $("trailer").value=m.trailer_url||"";
 
  $("formHeading").textContent="Edit Movie";
  $("saveButton").textContent="Update Movie";
+
  $("adminPanel").scrollIntoView({behavior:"smooth"});
 }
 
 $("movieForm").addEventListener("submit",async e=>{
  e.preventDefault();
+
  if(!isAdmin||!currentUser)return;
 
  const poster=$("poster").value.trim();
  const download=$("download").value.trim();
+ const trailer=$("trailer").value.trim();
 
  if(poster&&!safeUrl(poster)){
   $("message").textContent="Poster URL must begin with https://";
@@ -492,13 +633,19 @@ $("movieForm").addEventListener("submit",async e=>{
   return;
  }
 
+ if(trailer&&!safeYouTubeEmbed(trailer)){
+  $("message").textContent="Please enter a valid YouTube trailer link.";
+  return;
+ }
+
  const movie={
   title:$("title").value.trim(),
   release_year:$("year").value?Number($("year").value):null,
   language:$("movieLanguage").value,
   poster_url:poster||null,
   description:$("description").value.trim(),
-  download_url:download||null
+  download_url:download||null,
+  trailer_url:trailer||null
  };
 
  $("message").textContent="Saving...";
@@ -513,10 +660,12 @@ $("movieForm").addEventListener("submit",async e=>{
 
  if(result.error){
   $("message").textContent="Save failed: "+result.error.message;
+  console.error(result.error);
   return;
  }
 
  $("message").textContent="Movie saved successfully!";
+
  resetForm();
  await loadMovies();
 });
@@ -541,6 +690,7 @@ async function start(){
  if(!error&&data.session){
   currentUser=data.session.user;
   isAdmin=await checkAdmin(currentUser);
+
   if(isAdmin)showAdmin();
  }
 
@@ -549,6 +699,7 @@ async function start(){
 
 start();
 </script>
+
 </body>
  </html>
-   
+  
