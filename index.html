@@ -1,467 +1,736 @@
 
 <!DOCTYPE html>
-<html lang="bn">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#090909">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sallu Movie Mela</title>
+<meta name="description" content="Explore movies, anime, web series and dramas on Sallu Movie Mela.">
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
+:root {
+  --bg:#080b12;
+  --card:#111827;
+  --card2:#172033;
+  --accent:#e50935;
+  --text:#f5f7fb;
+  --muted:#9ca8ba;
+  --border:#263247;
+}
 *{box-sizing:border-box}
-body{margin:0;background:#090909;color:white;font-family:Arial,sans-serif}
-header{background:#111;padding:17px;display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #e50914}
-.logo{font-size:22px;font-weight:bold}.logo span{color:#e50914}
-button{border:0;border-radius:6px;padding:10px 13px;font-weight:bold;cursor:pointer}
-.primary{background:#e50914;color:white}.secondary{background:#333;color:white}
-.container{max-width:1150px;margin:auto;padding:16px}
-.hero{text-align:center;padding:35px 15px;background:linear-gradient(120deg,#300000,#111);border-radius:10px;margin-bottom:20px}
-.hero h1{margin:0 0 10px;font-size:28px}
-.hero p{color:#ddd;margin:0}
-.section-title{border-left:4px solid #e50914;padding-left:10px;font-size:20px;margin:24px 0 15px}
-.search-area{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
-input,select,textarea{width:100%;background:#222;color:white;border:1px solid #444;border-radius:6px;padding:12px;font:inherit}
-.search-area input{flex:1;min-width:150px}
-.search-area select{width:auto;min-width:120px}
-.movie-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:14px}
-.movie-card{background:#171717;border:1px solid #292929;border-radius:9px;overflow:hidden}
-.poster{width:100%;aspect-ratio:2/3;object-fit:cover;display:block;background:#222}
-.movie-info{padding:9px}
-.movie-info h3{font-size:14px;margin:0 0 7px}
-.meta{color:#aaa;font-size:12px;margin-bottom:9px}
-.actions{display:grid;gap:6px}
-.action-btn{display:block;text-align:center;text-decoration:none;color:white;padding:9px 5px;border-radius:5px;font-size:11px;font-weight:bold}
-.download{background:#168447}.watch{background:#b20d16}.trailer{background:#7540b5;color:white;width:100%}
-.details-btn{width:100%;margin-top:7px;background:#333;color:white;font-size:11px}
-.empty{text-align:center;color:#aaa;padding:30px;grid-column:1/-1}
-.admin-panel{display:none;background:#151515;padding:15px;border:1px solid #444;border-radius:9px;margin:20px 0}
-.admin-panel.show{display:block}
-.admin-tools{display:flex;gap:8px;margin-bottom:12px}
-.admin-tools button{flex:1}
-.admin-row{display:flex;align-items:center;gap:8px;background:#222;padding:9px;margin:7px 0;border-radius:6px;flex-wrap:wrap}
-.admin-row span{flex:1;font-size:13px}
-.admin-row button{font-size:11px;padding:7px}
-.modal{display:none;position:fixed;inset:0;background:#000d;z-index:10;align-items:center;justify-content:center;padding:15px;overflow:auto}
-.modal.show{display:flex}
-.modal-box{background:#171717;border:1px solid #444;border-radius:10px;padding:17px;width:min(550px,100%);max-height:90vh;overflow:auto}
-.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}
-.modal-head h2{font-size:19px;margin:0}
-.close{background:#333;color:white;font-size:18px;padding:5px 11px}
-.form-group{margin:12px 0}
-.form-group label{display:block;font-size:13px;margin-bottom:6px;color:#ddd}
-.form-actions{display:flex;gap:8px;margin-top:15px}
-.form-actions button{flex:1}
-.notice{color:#aaa;font-size:12px;line-height:1.5}
-#trailerFrame{width:100%;aspect-ratio:16/9;border:0;background:#000;border-radius:7px}
-.detail-poster{width:110px;float:left;margin:0 12px 10px 0;border-radius:6px}
-.detail-description{color:#ccc;white-space:pre-wrap;line-height:1.5;font-size:14px}
-.detail-actions{display:flex;gap:7px;flex-wrap:wrap;clear:both;padding-top:12px}
-.detail-actions>*{flex:1;min-width:100px}
-footer{text-align:center;color:#777;padding:25px;font-size:13px}
-@media(max-width:450px){.movie-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.container{padding:11px}.hero h1{font-size:23px}}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Arial,sans-serif;
+}
+header{
+  position:sticky;
+  top:0;
+  z-index:10;
+  background:#090d17f5;
+  border-bottom:1px solid var(--border);
+  padding:15px 5%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:15px;
+}
+.logo{
+  font-size:23px;
+  font-weight:900;
+  color:white;
+}
+.logo span{color:var(--accent)}
+nav{display:flex;gap:17px;flex-wrap:wrap}
+nav a{
+  color:#d7deeb;
+  text-decoration:none;
+  font-size:14px;
+}
+nav a:hover{color:var(--accent)}
+.container{width:92%;max-width:1250px;margin:auto}
+.hero{
+  margin:25px auto;
+  min-height:260px;
+  padding:35px;
+  border-radius:18px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  background:
+  linear-gradient(90deg,#090d17 5%,#090d17d9 60%,#090d1760),
+  radial-gradient(circle at 80% 30%,#7f183a,#111827 65%);
+  border:1px solid var(--border);
+}
+.hero h1{font-size:38px;margin:0 0 12px}
+.hero h1 span{color:var(--accent)}
+.hero p{color:#c0c9d8;max-width:550px;line-height:1.6}
+.searchbox{
+  display:flex;
+  gap:10px;
+  margin-top:18px;
+  max-width:650px;
+}
+input,select,textarea{
+  background:#101827;
+  color:white;
+  border:1px solid #334155;
+  padding:12px;
+  border-radius:9px;
+  outline:none;
+  width:100%;
+}
+button{
+  border:0;
+  border-radius:9px;
+  background:var(--accent);
+  color:white;
+  padding:11px 17px;
+  font-weight:bold;
+  cursor:pointer;
+}
+button:hover{filter:brightness(1.15)}
+.section-title{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin:30px 0 17px;
+}
+.section-title h2{font-size:21px;margin:0}
+.filters{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  margin:18px 0;
+}
+.filters select{max-width:190px}
+.categories{
+  display:flex;
+  gap:10px;
+  overflow-x:auto;
+  padding:5px 0 15px;
+}
+.cat{
+  white-space:nowrap;
+  background:#172033;
+  border:1px solid var(--border);
+  padding:10px 17px;
+  border-radius:30px;
+  cursor:pointer;
+  color:#dbe4f0;
+}
+.cat.active{background:var(--accent);border-color:var(--accent)}
+.movie-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(155px,1fr));
+  gap:17px;
+}
+.movie{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:12px;
+  overflow:hidden;
+  transition:.2s;
+  cursor:pointer;
+}
+.movie:hover{transform:translateY(-5px);border-color:var(--accent)}
+.poster{
+  width:100%;
+  aspect-ratio:2/3;
+  object-fit:cover;
+  background:#202b3c;
+  display:block;
+}
+.movie-info{padding:11px}
+.movie-info h3{
+  font-size:14px;
+  margin:0 0 7px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.meta{font-size:12px;color:var(--muted)}
+.tag{
+  display:inline-block;
+  background:#2a1724;
+  color:#ff8ca7;
+  font-size:10px;
+  padding:4px 7px;
+  border-radius:5px;
+  margin-bottom:8px;
+}
+.empty{
+  text-align:center;
+  padding:45px 10px;
+  color:var(--muted);
+  grid-column:1/-1;
+}
+footer{
+  margin-top:55px;
+  padding:28px 5%;
+  text-align:center;
+  background:#0d1421;
+  color:var(--muted);
+  border-top:1px solid var(--border);
+  line-height:1.8;
+}
+.modal{
+  display:none;
+  position:fixed;
+  inset:0;
+  background:#000c;
+  z-index:30;
+  overflow-y:auto;
+  padding:20px;
+}
+.modal-box{
+  background:#111827;
+  border:1px solid var(--border);
+  border-radius:15px;
+  padding:22px;
+  max-width:600px;
+  margin:35px auto;
+  position:relative;
+}
+.close{
+  float:right;
+  background:#293449;
+  padding:7px 12px;
+}
+.detail-poster{
+  width:135px;
+  border-radius:10px;
+  float:left;
+  margin:0 17px 12px 0;
+}
+.detail-text{color:#c2ccda;line-height:1.6}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}
+.actions a{
+  color:white;
+  background:var(--accent);
+  padding:11px 15px;
+  text-decoration:none;
+  border-radius:8px;
+  font-size:13px;
+}
+.actions a.secondary{background:#26364e}
+.form-grid{display:grid;gap:12px;margin-top:18px}
+.form-grid label{font-size:13px;color:#c5d0df}
+.form-grid input,.form-grid select,.form-grid textarea{margin-top:6px}
+.admin-tools{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}
+.hidden{display:none!important}
+@media(max-width:650px){
+ header{padding:13px 4%;flex-wrap:wrap}
+ nav{gap:12px}
+ .hero{padding:23px;min-height:230px}
+ .hero h1{font-size:29px}
+ .movie-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .container{width:94%}
+}
 </style>
 </head>
+
 <body>
 
 <header>
- <div class="logo">SALLU <span>MOVIE MELA</span></div>
- <button class="primary" id="adminLoginBtn">ADMIN LOGIN</button>
+  <div class="logo">SALLU <span>MOVIE MELA</span></div>
+  <nav>
+    <a href="#">Home</a>
+    <a href="#movies">Movies</a>
+    <a href="#movies">Anime</a>
+    <a href="#movies">Series</a>
+    <a href="#" onclick="openLogin()">Admin</a>
+  </nav>
 </header>
 
 <main class="container">
- <section class="hero">
-  <h1>Welcome to Sallu Movie Mela</h1>
-  <p>Explore Movies • Watch Trailers • Enjoy Your Collection</p>
- </section>
 
- <section class="admin-panel" id="adminPanel">
-  <h2 class="section-title">Admin Panel</h2>
-  <div class="admin-tools">
-   <button class="primary" id="addMovieBtn">+ ADD MOVIE</button>
-   <button class="secondary" id="logoutBtn">LOGOUT</button>
+<section class="hero">
+  <h1>Welcome to <span>Sallu Movie Mela</span></h1>
+  <p>Discover movies, anime, web series and dramas in one place.</p>
+  <div class="searchbox">
+    <input id="search" type="search" placeholder="Search your favourite title...">
+    <button onclick="renderMovies()">Search</button>
   </div>
-  <div id="adminMovieList"></div>
- </section>
+</section>
 
- <h2 class="section-title">All Movies</h2>
- <div class="search-area">
-  <input id="searchInput" type="search" placeholder="Search movie...">
-  <select id="languageFilter"><option value="">All Languages</option></select>
-  <button class="secondary" id="resetBtn">RESET</button>
- </div>
- <div id="movieGrid" class="movie-grid"><div class="empty">Loading...</div></div>
+<div class="section-title">
+  <h2>Explore Categories</h2>
+</div>
+
+<div class="categories">
+  <button class="cat active" onclick="setCategory('All',this)">All</button>
+  <button class="cat" onclick="setCategory('Movie',this)">Movies</button>
+  <button class="cat" onclick="setCategory('Web Series',this)">Web Series</button>
+  <button class="cat" onclick="setCategory('Anime',this)">Anime</button>
+  <button class="cat" onclick="setCategory('Drama',this)">Drama</button>
+</div>
+
+<div class="filters">
+  <select id="languageFilter" onchange="renderMovies()">
+    <option value="">All Languages</option>
+    <option>Hindi</option>
+    <option>English</option>
+    <option>Bangla</option>
+    <option>Japanese</option>
+    <option>Korean</option>
+    <option>Chinese</option>
+  </select>
+  <select id="sortFilter" onchange="renderMovies()">
+    <option value="new">Newest First</option>
+    <option value="old">Oldest First</option>
+    <option value="az">Name A-Z</option>
+  </select>
+</div>
+
+<section id="movies">
+  <div class="section-title">
+    <h2 id="sectionHeading">Latest Collection</h2>
+    <span id="movieCount" class="meta"></span>
+  </div>
+  <div id="movieGrid" class="movie-grid">
+    <div class="empty">Loading collection...</div>
+  </div>
+</section>
+
+<section id="adminPanel" class="hidden">
+  <div class="section-title">
+    <h2>Admin Dashboard</h2>
+    <button onclick="logout()">Logout</button>
+  </div>
+  <div class="admin-tools">
+    <button onclick="openMovieForm()">+ Add New Title</button>
+  </div>
+  <p class="meta">Manage your movie collection below.</p>
+  <div id="adminList"></div>
+</section>
+
 </main>
 
-<footer>© <span id="yearNow"></span> Sallu Movie Mela</footer>
+<footer>
+  <strong>Sallu Movie Mela</strong><br>
+  Your entertainment collection.<br>
+  © <span id="year"></span> Sallu Movie Mela. All rights reserved.
+</footer>
 
+<!-- Movie Details -->
+<div class="modal" id="detailModal">
+  <div class="modal-box">
+    <button class="close" onclick="closeModal('detailModal')">✕</button>
+    <div id="detailContent"></div>
+  </div>
+</div>
+
+<!-- Login -->
 <div class="modal" id="loginModal">
- <div class="modal-box">
-  <div class="modal-head"><h2>Admin Login</h2><button class="close" data-close="loginModal">×</button></div>
-  <form id="loginForm">
-   <div class="form-group"><label>Email</label><input id="loginEmail" type="email" required></div>
-   <div class="form-group"><label>Password</label><input id="loginPassword" type="password" required></div>
-   <button class="primary" type="submit">LOGIN</button>
-   <p class="notice" id="loginMessage"></p>
-  </form>
- </div>
+  <div class="modal-box">
+    <button class="close" onclick="closeModal('loginModal')">✕</button>
+    <h2>Admin Login</h2>
+    <div class="form-grid">
+      <label>Email
+        <input id="adminEmail" type="email" placeholder="Admin email">
+      </label>
+      <label>Password
+        <input id="adminPassword" type="password" placeholder="Password">
+      </label>
+      <button onclick="login()">Login</button>
+      <p id="loginMessage" class="meta"></p>
+    </div>
+  </div>
 </div>
 
-<div class="modal" id="movieModal">
- <div class="modal-box">
-  <div class="modal-head"><h2 id="movieFormTitle">Add Movie</h2><button class="close" data-close="movieModal">×</button></div>
-  <form id="movieForm">
-   <input type="hidden" id="movieId">
+<!-- Add/Edit Movie -->
+<div class="modal" id="movieFormModal">
+  <div class="modal-box">
+    <button class="close" onclick="closeModal('movieFormModal')">✕</button>
+    <h2 id="formTitle">Add New Title</h2>
+    <div class="form-grid">
+      <input type="hidden" id="movieId">
 
-   <div class="form-group"><label>Movie Name *</label><input id="movieTitle" required maxlength="150"></div>
-   <div class="form-group"><label>Release Year</label><input id="movieYear" type="number" min="1900" max="2100"></div>
-   <div class="form-group"><label>Language</label><input id="movieLanguage" placeholder="Hindi / Bangla / English"></div>
-   <div class="form-group"><label>Poster URL</label><input id="moviePoster" type="url" placeholder="https://..."></div>
-   <div class="form-group"><label>Description</label><textarea id="movieDescription" rows="3"></textarea></div>
+      <label>Title
+        <input id="title" placeholder="Movie or series name">
+      </label>
 
-   <div class="form-group"><label>DOWNLOAD URL</label><input id="movieDownload" type="url" placeholder="https://..."></div>
-   <div class="form-group"><label>WATCH NOW URL</label><input id="movieWatch" type="url" placeholder="https://..."></div>
-   <div class="form-group"><label>TRAILER WATCH - YouTube URL</label><input id="movieTrailer" type="url" placeholder="https://youtube.com/watch?v=..."></div>
+      <label>Release Year
+        <input id="releaseYear" type="number" placeholder="2026">
+      </label>
 
-   <p class="notice">DOWNLOAD, WATCH NOW এবং TRAILER WATCH-এর লিংক আলাদা করে দিতে হবে।</p>
-   <div class="form-actions">
-    <button class="primary" id="saveMovieBtn" type="submit">SAVE MOVIE</button>
-    <button class="secondary" type="button" data-close="movieModal">CANCEL</button>
-   </div>
-   <p class="notice" id="movieFormMessage"></p>
-  </form>
- </div>
-</div>
+      <label>Category
+        <select id="category">
+          <option>Movie</option>
+          <option>Web Series</option>
+          <option>Anime</option>
+          <option>Drama</option>
+        </select>
+      </label>
 
-<div class="modal" id="detailsModal">
- <div class="modal-box">
-  <div class="modal-head"><h2>Movie Details</h2><button class="close" data-close="detailsModal">×</button></div>
-  <div id="detailsContent"></div>
- </div>
-</div>
+      <label>Language
+        <input id="language" placeholder="Hindi / English / Bangla">
+      </label>
 
-<div class="modal" id="trailerModal">
- <div class="modal-box">
-  <div class="modal-head"><h2 id="trailerTitle">Movie Trailer</h2><button class="close" id="closeTrailerBtn">×</button></div>
-  <iframe id="trailerFrame" src="about:blank" title="YouTube Trailer" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
- </div>
+      <label>Genre
+        <input id="genre" placeholder="Action, Adventure, Comedy">
+      </label>
+
+      <label>Poster URL
+        <input id="posterUrl" placeholder="https://...">
+      </label>
+
+      <label>Description
+        <textarea id="description" rows="4" placeholder="Write description..."></textarea>
+      </label>
+
+      <label>Watch URL
+        <input id="watchUrl" placeholder="Authorized watch link">
+      </label>
+
+      <label>Download URL
+        <input id="downloadUrl" placeholder="Authorized download link">
+      </label>
+
+      <label>YouTube Trailer URL
+        <input id="trailerUrl" placeholder="https://www.youtube.com/watch?v=...">
+      </label>
+
+      <button onclick="saveMovie()">Save Title</button>
+      <p id="formMessage" class="meta"></p>
+    </div>
+  </div>
 </div>
 
 <script>
-const SUPABASE_URL="https://qpuwijmxxxiofedbgrih.supabase.co";
-const SUPABASE_KEY="sb_publishable_Xpu9kwQTdZyJL0CRIJCPzQ_ycERNb6A";
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const SUPABASE_URL = "https://qpuwijmxxxiofedbgrih.supabase.co";
+const SUPABASE_KEY = "sb_publishable_Xpu9kwQTdZyJL0CRIJCPzQ_ycERNb6A";
 
-let movies=[];
-let isAdmin=false;
-let editingMovieId=null;
-const $=id=>document.getElementById(id);
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
-function esc(v){
- return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let movies = [];
+let currentCategory = "All";
+let currentUser = null;
+
+document.getElementById("year").textContent = new Date().getFullYear();
+
+function safeUrl(value){
+  if(!value) return "";
+  try{
+    const u = new URL(value);
+    return u.protocol === "https:" ? u.href : "";
+  }catch(e){return "";}
 }
-function safeURL(v){
- if(!v)return "";
- try{const u=new URL(v.trim());return u.protocol==="https:"?u.href:""}catch{return ""}
-}
-function youtubeID(v){
- if(!v)return "";
- try{
-  const u=new URL(v.trim());
-  if(!["youtube.com","www.youtube.com","m.youtube.com","youtu.be","www.youtu.be"].includes(u.hostname))return "";
-  let id="";
-  if(u.hostname.includes("youtu.be"))id=u.pathname.split("/").filter(Boolean)[0]||"";
-  else if(u.pathname==="/watch")id=u.searchParams.get("v")||"";
-  else if(/^\/(embed|shorts)\/[^/]+/.test(u.pathname))id=u.pathname.split("/")[2]||"";
-  return /^[A-Za-z0-9_-]{11}$/.test(id)?id:"";
- }catch{return ""}
-}
-function openModal(id){$(id).classList.add("show")}
-function closeModal(id){$(id).classList.remove("show")}
 
-document.querySelectorAll("[data-close]").forEach(b=>{
- b.addEventListener("click",()=>closeModal(b.dataset.close));
-});
-document.querySelectorAll(".modal").forEach(m=>{
- m.addEventListener("click",e=>{
-  if(e.target===m){
-   if(m.id==="trailerModal")closeTrailer();
-   else closeModal(m.id);
-  }
- });
-});
-
-function closeTrailer(){
- $("trailerFrame").src="about:blank";
- closeModal("trailerModal");
+function el(tag,text,className){
+  const node=document.createElement(tag);
+  if(text!==undefined) node.textContent=text;
+  if(className) node.className=className;
+  return node;
 }
-$("closeTrailerBtn").addEventListener("click",closeTrailer);
 
-function showTrailer(movie){
- const id=youtubeID(movie.trailer_url);
- if(!id){alert("YouTube trailer link সঠিক নয়।");return}
- $("trailerTitle").textContent=(movie.title||"Movie")+" - Trailer";
- $("trailerFrame").src="https://www.youtube-nocookie.com/embed/"+id+"?autoplay=1&rel=0";
- openModal("trailerModal");
+function openModal(id){
+  document.getElementById(id).style.display="block";
+}
+function closeModal(id){
+  document.getElementById(id).style.display="none";
+}
+
+function setCategory(category,button){
+  currentCategory=category;
+  document.querySelectorAll(".cat").forEach(b=>b.classList.remove("active"));
+  button.classList.add("active");
+  document.getElementById("sectionHeading").textContent =
+    category==="All" ? "Latest Collection" : category+" Collection";
+  renderMovies();
 }
 
 async function loadMovies(){
- $("movieGrid").innerHTML='<div class="empty">Loading movies...</div>';
- const {data,error}=await db.from("movies").select("*").order("created_at",{ascending:false});
- if(error){
-  console.error(error);
-  $("movieGrid").innerHTML='<div class="empty">Movies load হয়নি। Supabase table ও permissions পরীক্ষা করো।</div>';
-  return;
- }
- movies=data||[];
- updateLanguages();
- renderMovies();
- renderAdminMovies();
-}
+  const {data,error}=await db
+    .from("movies")
+    .select("*")
+    .order("created_at",{ascending:false});
 
-function updateLanguages(){
- const s=$("languageFilter"),old=s.value;
- const langs=[...new Set(movies.map(m=>(m.language||"").trim()).filter(Boolean))].sort();
- s.innerHTML='<option value="">All Languages</option>'+langs.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("");
- s.value=langs.includes(old)?old:"";
+  if(error){
+    document.getElementById("movieGrid").textContent =
+      "Could not load titles. Please check Supabase settings.";
+    console.error(error);
+    return;
+  }
+
+  movies=data||[];
+  renderMovies();
+  if(currentUser) renderAdminList();
 }
 
 function renderMovies(){
- const q=$("searchInput").value.trim().toLowerCase();
- const lang=$("languageFilter").value;
- const list=movies.filter(m=>(m.title||"").toLowerCase().includes(q)||(m.description||"").toLowerCase().includes(q))
- .filter(m=>!lang||m.language===lang);
+  const grid=document.getElementById("movieGrid");
+  grid.replaceChildren();
 
- if(!list.length){$("movieGrid").innerHTML='<div class="empty">কোনো মুভি পাওয়া যায়নি।</div>';return}
+  const q=document.getElementById("search").value.toLowerCase().trim();
+  const lang=document.getElementById("languageFilter").value;
+  const sort=document.getElementById("sortFilter").value;
 
- $("movieGrid").innerHTML=list.map(m=>{
-  const poster=safeURL(m.poster_url);
-  const download=safeURL(m.download_url);
-  const watch=safeURL(m.watch_url);
-  const trailer=youtubeID(m.trailer_url);
-  return `<article class="movie-card">
-   <img class="poster" src="${esc(poster||"https://placehold.co/400x600/222/fff?text=No+Poster")}" alt="${esc(m.title)}" loading="lazy" onerror="this.src='https://placehold.co/400x600/222/fff?text=No+Poster'">
-   <div class="movie-info">
-    <h3>${esc(m.title)}</h3>
-    <div class="meta">${esc(m.release_year||"Year N/A")}${m.language?" • "+esc(m.language):""}</div>
-    <div class="actions">
-     ${download?`<a class="action-btn download" href="${esc(download)}" target="_blank" rel="noopener noreferrer">DOWNLOAD</a>`:""}
-     ${watch?`<a class="action-btn watch" href="${esc(watch)}" target="_blank" rel="noopener noreferrer">WATCH NOW</a>`:""}
-     ${trailer?`<button class="action-btn trailer" data-trailer="${esc(m.id)}">TRAILER WATCH</button>`:""}
-    </div>
-    <button class="details-btn" data-details="${esc(m.id)}">VIEW DETAILS</button>
-   </div>
-  </article>`;
- }).join("");
-}
+  let filtered=movies.filter(m=>{
+    const matchesCategory=currentCategory==="All" ||
+      (m.category||"Movie")===currentCategory;
+    const matchesSearch=(m.title||"").toLowerCase().includes(q) ||
+      (m.genre||"").toLowerCase().includes(q);
+    const matchesLanguage=!lang ||
+      (m.language||"").toLowerCase()===lang.toLowerCase();
+    return matchesCategory&&matchesSearch&&matchesLanguage;
+  });
 
-$("movieGrid").addEventListener("click",e=>{
- const t=e.target.closest("[data-trailer]");
- const d=e.target.closest("[data-details]");
- if(t){const m=movies.find(x=>String(x.id)===t.dataset.trailer);if(m)showTrailer(m)}
- if(d){const m=movies.find(x=>String(x.id)===d.dataset.details);if(m)showDetails(m)}
-});
+  if(sort==="az") filtered.sort((a,b)=>(a.title||"").localeCompare(b.title||""));
+  if(sort==="old") filtered.reverse();
 
-function showDetails(m){
- const poster=safeURL(m.poster_url),download=safeURL(m.download_url),watch=safeURL(m.watch_url),trailer=youtubeID(m.trailer_url);
- $("detailsContent").innerHTML=`
- ${poster?`<img class="detail-poster" src="${esc(poster)}" alt="">`:""}
- <h2>${esc(m.title)}</h2>
- <p class="meta">${esc(m.release_year||"Year N/A")}${m.language?" • "+esc(m.language):""}</p>
- <p class="detail-description">${esc(m.description||"No description available.")}</p>
- <div class="detail-actions">
- ${download?`<a class="action-btn download" href="${esc(download)}" target="_blank" rel="noopener noreferrer">DOWNLOAD</a>`:""}
- ${watch?`<a class="action-btn watch" href="${esc(watch)}" target="_blank" rel="noopener noreferrer">WATCH NOW</a>`:""}
- ${trailer?`<button class="action-btn trailer" id="detailsTrailerBtn">TRAILER WATCH</button>`:""}
- </div>`;
- if(trailer)$("detailsTrailerBtn").addEventListener("click",()=>{closeModal("detailsModal");showTrailer(m)});
- openModal("detailsModal");
-}
+  document.getElementById("movieCount").textContent=filtered.length+" titles";
 
-$("searchInput").addEventListener("input",renderMovies);
-$("languageFilter").addEventListener("change",renderMovies);
-$("resetBtn").addEventListener("click",()=>{
- $("searchInput").value="";$("languageFilter").value="";renderMovies();
-});
-
-async function checkAdmin(user){
- if(!user){isAdmin=false;updateAdminUI();return false}
- const {data,error}=await db.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle();
- isAdmin=!error&&!!data;
- updateAdminUI();
- return isAdmin;
-}
-function updateAdminUI(){
- $("adminPanel").classList.toggle("show",isAdmin);
- $("adminLoginBtn").textContent=isAdmin?"ADMIN PANEL":"ADMIN LOGIN";
-}
-$("adminLoginBtn").addEventListener("click",async()=>{
- const {data}=await db.auth.getUser();
- if(data.user&&isAdmin)$("adminPanel").scrollIntoView({behavior:"smooth"});
- else{$("loginMessage").textContent="";openModal("loginModal")}
-});
-
-$("loginForm").addEventListener("submit",async e=>{
- e.preventDefault();
- $("loginMessage").textContent="Checking login...";
- const {data,error}=await db.auth.signInWithPassword({
-  email:$("loginEmail").value.trim(),password:$("loginPassword").value
- });
- if(error){$("loginMessage").textContent="Login failed: "+error.message;return}
- const allowed=await checkAdmin(data.user);
- if(!allowed){
-  await db.auth.signOut();
-  $("loginMessage").textContent="এই account Admin হিসেবে অনুমোদিত নয়।";
-  return;
- }
- closeModal("loginModal");
- $("loginForm").reset();
- await loadMovies();
- $("adminPanel").scrollIntoView({behavior:"smooth"});
-});
-
-$("logoutBtn").addEventListener("click",async()=>{
- await db.auth.signOut();isAdmin=false;updateAdminUI();alert("Logout successful");
-});
-
-function resetMovieForm(){
- $("movieForm").reset();$("movieId").value="";
- editingMovieId=null;
- $("movieFormTitle").textContent="Add Movie";
- $("saveMovieBtn").textContent="SAVE MOVIE";
- $("movieFormMessage").textContent="";
-}
-$("addMovieBtn").addEventListener("click",()=>{
- resetMovieForm();openModal("movieModal");
-});
-
-function editMovie(id){
- const m=movies.find(x=>String(x.id)===String(id));
- if(!m)return;
- resetMovieForm();
- editingMovieId=m.id;
- $("movieId").value=m.id;
- $("movieTitle").value=m.title||"";
- $("movieYear").value=m.release_year||"";
- $("movieLanguage").value=m.language||"";
- $("moviePoster").value=m.poster_url||"";
- $("movieDescription").value=m.description||"";
- $("movieDownload").value=m.download_url||"";
- $("movieWatch").value=m.watch_url||"";
- $("movieTrailer").value=m.trailer_url||"";
- $("movieFormTitle").textContent="Edit Movie";
- $("saveMovieBtn").textContent="UPDATE MOVIE";
- openModal("movieModal");
-}
-
-function checkOptionalURL(value,label){
- if(!value.trim())return {value:null,error:""};
- const result=safeURL(value);
- return result?{value:result,error:""}:{value:null,error:label+" URL-এ https:// থাকতে হবে।"};
-}
-
-$("movieForm").addEventListener("submit",async e=>{
- e.preventDefault();
- if(!isAdmin){$("movieFormMessage").textContent="Admin login প্রয়োজন।";return}
-
- const title=$("movieTitle").value.trim();
- if(!title){$("movieFormMessage").textContent="Movie name লিখো।";return}
-
- const download=checkOptionalURL($("movieDownload").value,"DOWNLOAD");
- const watch=checkOptionalURL($("movieWatch").value,"WATCH NOW");
- const poster=checkOptionalURL($("moviePoster").value,"Poster");
- if(download.error||watch.error||poster.error){
-  $("movieFormMessage").textContent=download.error||watch.error||poster.error;return;
- }
-
- const trailerInput=$("movieTrailer").value.trim();
- let trailer=null;
- if(trailerInput){
-  if(!youtubeID(trailerInput)){
-   $("movieFormMessage").textContent="সঠিক YouTube trailer link দাও।";return;
+  if(!filtered.length){
+    grid.appendChild(el("div","No titles found.","empty"));
+    return;
   }
-  trailer=safeURL(trailerInput);
- }
 
- const yearText=$("movieYear").value;
- const year=yearText?Number(yearText):null;
+  filtered.forEach(m=>{
+    const card=el("article",undefined,"movie");
+    card.onclick=()=>showDetails(m.id);
 
- const movieData={
-  title,
-  release_year:year,
-  language:$("movieLanguage").value.trim()||null,
-  poster_url:poster.value,
-  description:$("movieDescription").value.trim()||null,
-  download_url:download.value,
-  watch_url:watch.value,
-  trailer_url:trailer
- };
+    const img=document.createElement("img");
+    img.className="poster";
+    img.loading="lazy";
+    img.alt=m.title||"Poster";
+    img.src=safeUrl(m.poster_url)||"";
+    img.onerror=()=>{img.style.background="#263247";img.removeAttribute("src");};
 
- $("saveMovieBtn").disabled=true;
- $("movieFormMessage").textContent="Saving...";
+    const info=el("div",undefined,"movie-info");
+    info.appendChild(el("span",m.category||"Movie","tag"));
+    info.appendChild(el("h3",m.title||"Untitled"));
+    info.appendChild(el("div",
+      [m.release_year,m.language].filter(Boolean).join(" • "),
+      "meta"));
 
- let result;
- if(editingMovieId!==null){
-  result=await db.from("movies").update(movieData).eq("id",editingMovieId);
- }else{
-  result=await db.from("movies").insert([movieData]);
- }
-
- $("saveMovieBtn").disabled=false;
- if(result.error){
-  console.error(result.error);
-  $("movieFormMessage").textContent="Save failed: "+result.error.message;
-  return;
- }
-
- closeModal("movieModal");
- resetMovieForm();
- await loadMovies();
- alert("Movie saved successfully!");
-});
-
-function renderAdminMovies(){
- if(!isAdmin)return;
- if(!movies.length){$("adminMovieList").innerHTML='<p class="notice">No movies added yet.</p>';return}
- $("adminMovieList").innerHTML=movies.map(m=>`
-  <div class="admin-row">
-   <span>${esc(m.title)}</span>
-   <button class="secondary" data-edit="${esc(m.id)}">EDIT</button>
-   <button class="primary" data-delete="${esc(m.id)}">DELETE</button>
-  </div>`).join("");
+    card.append(img,info);
+    grid.appendChild(card);
+  });
 }
 
-$("adminMovieList").addEventListener("click",async e=>{
- const edit=e.target.closest("[data-edit]");
- const del=e.target.closest("[data-delete]");
- if(edit)editMovie(edit.dataset.edit);
- if(del){
-  const m=movies.find(x=>String(x.id)===del.dataset.delete);
+function showDetails(id){
+  const m=movies.find(x=>String(x.id)===String(id));
   if(!m)return;
-  if(!confirm('"'+m.title+'" Delete করতে চাও?'))return;
-  const {error}=await db.from("movies").delete().eq("id",m.id);
-  if(error){alert("Delete failed: "+error.message);return}
-  await loadMovies();
- }
-});
 
-document.addEventListener("keydown",e=>{
- if(e.key==="Escape"){
-  closeTrailer();closeModal("loginModal");closeModal("movieModal");closeModal("detailsModal");
- }
-});
+  const content=document.getElementById("detailContent");
+  content.replaceChildren();
 
-async function startApp(){
- $("yearNow").textContent=new Date().getFullYear();
- const {data}=await db.auth.getSession();
- if(data.session?.user)await checkAdmin(data.session.user);
- db.auth.onAuthStateChange(async(_event,session)=>{
-  if(session?.user)await checkAdmin(session.user);
-  else{isAdmin=false;updateAdminUI()}
- });
- await loadMovies();
+  const img=document.createElement("img");
+  img.className="detail-poster";
+  img.src=safeUrl(m.poster_url);
+  img.alt=m.title||"Poster";
+
+  const heading=el("h2",m.title||"Untitled");
+  const info=el("p",
+    [m.category,m.release_year,m.language,m.genre]
+    .filter(Boolean).join(" • "),"meta");
+
+  const desc=el("p",m.description||"No description available.","detail-text");
+
+  content.append(img,heading,info,desc);
+
+  const actions=el("div",undefined,"actions");
+
+  function addLink(url,label,secondary){
+    const valid=safeUrl(url);
+    if(!valid)return;
+    const a=document.createElement("a");
+    a.href=valid;
+    a.target="_blank";
+    a.rel="noopener noreferrer";
+    a.textContent=label;
+    if(secondary)a.className="secondary";
+    actions.appendChild(a);
+  }
+
+  addLink(m.watch_url,"WATCH NOW",false);
+  addLink(m.download_url,"DOWNLOAD",true);
+  addLink(m.trailer_url,"TRAILER",true);
+
+  content.appendChild(actions);
+  openModal("detailModal");
 }
-startApp();
+
+function openLogin(){
+  openModal("loginModal");
+}
+
+async function login(){
+  const email=document.getElementById("adminEmail").value.trim();
+  const password=document.getElementById("adminPassword").value;
+  const msg=document.getElementById("loginMessage");
+  msg.textContent="Checking login...";
+
+  const {data,error}=await db.auth.signInWithPassword({email,password});
+  if(error){
+    msg.textContent=error.message;
+    return;
+  }
+
+  const user=data.user;
+  const {data:allowed,error:allowError}=await db
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id",user.id)
+    .maybeSingle();
+
+  if(allowError||!allowed){
+    await db.auth.signOut();
+    msg.textContent="This account is not authorized as admin.";
+    return;
+  }
+
+  currentUser=user;
+  closeModal("loginModal");
+  document.getElementById("adminPanel").classList.remove("hidden");
+  await loadMovies();
+  document.getElementById("adminPanel").scrollIntoView({behavior:"smooth"});
+}
+
+async function logout(){
+  await db.auth.signOut();
+  currentUser=null;
+  document.getElementById("adminPanel").classList.add("hidden");
+  alert("Logged out.");
+}
+
+function openMovieForm(id){
+  document.getElementById("formMessage").textContent="";
+  document.getElementById("movieId").value="";
+
+  ["title","releaseYear","language","genre","posterUrl",
+   "description","watchUrl","downloadUrl","trailerUrl"]
+   .forEach(id=>document.getElementById(id).value="");
+
+  document.getElementById("category").value="Movie";
+  document.getElementById("formTitle").textContent="Add New Title";
+
+  if(id){
+    const m=movies.find(x=>String(x.id)===String(id));
+    if(!m)return;
+    document.getElementById("formTitle").textContent="Edit Title";
+    document.getElementById("movieId").value=m.id;
+    document.getElementById("title").value=m.title||"";
+    document.getElementById("releaseYear").value=m.release_year||"";
+    document.getElementById("category").value=m.category||"Movie";
+    document.getElementById("language").value=m.language||"";
+    document.getElementById("genre").value=m.genre||"";
+    document.getElementById("posterUrl").value=m.poster_url||"";
+    document.getElementById("description").value=m.description||"";
+    document.getElementById("watchUrl").value=m.watch_url||"";
+    document.getElementById("downloadUrl").value=m.download_url||"";
+    document.getElementById("trailerUrl").value=m.trailer_url||"";
+  }
+
+  openModal("movieFormModal");
+}
+
+async function saveMovie(){
+  if(!currentUser){
+    alert("Please login first.");
+    return;
+  }
+
+  const msg=document.getElementById("formMessage");
+  const title=document.getElementById("title").value.trim();
+
+  if(!title){
+    msg.textContent="Please enter a title.";
+    return;
+  }
+
+  const record={
+    title,
+    release_year:document.getElementById("releaseYear").value ?
+      Number(document.getElementById("releaseYear").value):null,
+    category:document.getElementById("category").value,
+    language:document.getElementById("language").value.trim(),
+    genre:document.getElementById("genre").value.trim(),
+    poster_url:safeUrl(document.getElementById("posterUrl").value),
+    description:document.getElementById("description").value.trim(),
+    watch_url:safeUrl(document.getElementById("watchUrl").value),
+    download_url:safeUrl(document.getElementById("downloadUrl").value),
+    trailer_url:safeUrl(document.getElementById("trailerUrl").value)
+  };
+
+  const id=document.getElementById("movieId").value;
+  msg.textContent="Saving...";
+
+  let result;
+  if(id){
+    result=await db.from("movies").update(record).eq("id",id);
+  }else{
+    result=await db.from("movies").insert(record);
+  }
+
+  if(result.error){
+    msg.textContent=result.error.message;
+    return;
+  }
+
+  closeModal("movieFormModal");
+  await loadMovies();
+  alert("Title saved successfully.");
+}
+
+function renderAdminList(){
+  const list=document.getElementById("adminList");
+  list.replaceChildren();
+
+  movies.forEach(m=>{
+    const row=el("div",undefined,"admin-tools");
+    row.style.cssText="background:#111827;padding:12px;border-radius:9px;align-items:center";
+
+    const name=el("span",m.title+" ("+(m.category||"Movie")+")");
+    name.style.flex="1";
+
+    const edit=el("button","Edit");
+    edit.onclick=()=>openMovieForm(m.id);
+
+    const del=el("button","Delete");
+    del.style.background="#7f1d1d";
+    del.onclick=()=>deleteMovie(m.id);
+
+    row.append(name,edit,del);
+    list.appendChild(row);
+  });
+}
+
+async function deleteMovie(id){
+  if(!currentUser)return;
+  if(!confirm("Are you sure you want to delete this title?"))return;
+
+  const {error}=await db.from("movies").delete().eq("id",id);
+  if(error){
+    alert(error.message);
+    return;
+  }
+  await loadMovies();
+}
+
+document.getElementById("search").addEventListener("input",renderMovies);
+
+db.auth.getSession().then(async ({data})=>{
+  if(data.session){
+    const user=data.session.user;
+    const {data:allowed}=await db
+      .from("admin_users")
+      .select("user_id")
+      .eq("user_id",user.id)
+      .maybeSingle();
+
+    if(allowed){
+      currentUser=user;
+      document.getElementById("adminPanel").classList.remove("hidden");
+    }
+  }
+  loadMovies();
+});
 </script>
 </body>
-                                               </html>
- 
+</html>
