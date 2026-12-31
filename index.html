@@ -131,6 +131,10 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 <input id="repoUrl" placeholder="https://github.com/owner/repository">
 <button class="btn w-full" onclick="loadRepository()">+ Add / Refresh Repository</button>
 <p id="repoMessage" class="text-sm text-gray-400 mt-2"></p>
+<div class="bg-yellow-950 border border-yellow-800 rounded-lg p-3 mt-4 text-sm">
+<b class="text-yellow-300">Nuvio repository note</b>
+<p class="text-gray-300 mt-1">Nuvio local-scraper repositories run inside the Nuvio app's plugin runtime. SalluVerse cannot turn these into movie playback links by importing the manifest. Only compatible, authorized catalog integrations can be enabled here.</p>
+</div>
 <div id="repoInfo" class="mt-4 text-sm space-y-2"></div>
 <hr class="border-gray-700 my-5">
 <div class="flex items-center justify-between">
@@ -591,6 +595,11 @@ return url.toLowerCase().replace(/^https?:\/\//,"").replace(/[^a-z0-9]+/g,"-").r
 async function loadRepository(){
 if(!currentUser||!(await isAdmin(currentUser))){el("repoMessage").textContent="Admin login required.";return;}
 const input=el("repoUrl").value.trim();
+if(/github\\.com\\/D3adlyRocket\\/All-in-One-Nuvio|D3adlyRocket.*All-in-One-Nuvio/i.test(input)){
+el("repoMessage").textContent="Detected: Nuvio local-scraper repository. It cannot provide SalluVerse playback links; this import is not supported.";
+el("repoInfo").innerHTML='<div class="bg-yellow-950 border border-yellow-800 p-3 rounded-lg text-yellow-200">This repository is designed for the Nuvio app runtime, not the SalluVerse catalog API. No provider scripts will be imported or executed.</div>';
+return;
+}
 const candidates=repositoryCandidates(input);
 if(!candidates.length){el("repoMessage").textContent="Enter a valid HTTPS GitHub repository or manifest URL.";return;}
 el("repoMessage").textContent="Checking repository manifest...";
