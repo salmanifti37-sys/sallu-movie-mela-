@@ -44,6 +44,10 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 <div id="movieGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
 <p class="text-gray-400">Loading...</p>
 </div>
+<section id="tmdbBrowseSection" class="mt-10">
+<div class="flex flex-wrap items-center justify-between gap-3 mb-4"><h2 id="tmdbBrowseTitle" class="text-xl font-bold">Discover on TMDB</h2><div class="flex flex-wrap gap-2"><button class="btn2 text-sm" onclick="loadTMDBBrowse('trending')">Trending</button><button class="btn2 text-sm" onclick="loadTMDBBrowse('popular-movies')">Popular Movies</button><button class="btn2 text-sm" onclick="loadTMDBBrowse('popular-tv')">Popular Series</button></div></div>
+<div id="tmdbBrowseResults" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4"><p class="text-gray-500 text-sm">Loading discovery...</p></div><p id="tmdbBrowseMessage" class="text-gray-500 text-xs mt-2">Metadata and discovery powered by TMDB. Availability depends on your region and provider.</p>
+</section>
 <div id="tmdbPublicSection" class="mt-6 hidden"><h2 class="text-lg font-bold mb-3">More results from TMDB</h2><div id="tmdbPublicResults" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4"></div><p id="tmdbPublicMessage" class="text-gray-500 text-xs mt-2"></p></div>
 <section id="addonCatalogSection" class="mt-10 space-y-8">
 <div id="addonCatalogs"><p class="text-gray-500 text-sm">Loading community catalogs...</p></div>
@@ -174,6 +178,9 @@ let tmdbPublicResults = [];
 let tmdbPublicVisibleResults = [];
 let tmdbPublicRequestId = 0;
 let tmdbPublicLastQuery = "";
+let tmdbBrowseResults = [];
+let tmdbBrowseVisibleResults = [];
+let tmdbBrowseRequestId = 0;
 let adminMovies = [];
 let currentUser = null;
 let activeCategory = "All";
@@ -200,6 +207,7 @@ activeCategory = category;
 renderMovies();
 renderAddonCatalogs();
 renderTMDBPublicResults();
+renderTMDBBrowseResults();
 }
 
 async function loadMovies(){
@@ -214,6 +222,7 @@ return;
 movies=data||[];
 renderMovies();
 loadAddonCatalogs();
+loadTMDBBrowse("trending");
 }
 
 async function loadAdminMovies(){
@@ -269,6 +278,47 @@ host.innerHTML=results.map((item,index)=>`
 <div class="p-3"><h3 class="font-bold truncate">${escapeHTML(item.title)}</h3><p class="text-gray-400 text-xs mt-1">${escapeHTML((item.release_date||"").slice(0,4))} • ${item.media_type==="tv"?"TV Series":"Movie"} • TMDB</p></div>
 </article>`).join("");
 }
+function renderTMDBBrowseResults(){
+const section=el("tmdbBrowseSection"),host=el("tmdbBrowseResults");
+if(!section||!host)return;
+const query=(el("search")?.value||"").trim();
+if(query.length>=2){section.classList.add("hidden");return;}
+section.classList.remove("hidden");
+const results=tmdbBrowseResults.filter(item=>{
+const alreadyInCollection=movies.some(m=>normalizeSearchText(m.title)===normalizeSearchText(item.title));
+const categoryOK=activeCategory==="All"||(activeCategory==="Movie"&&item.media_type==="movie")||(activeCategory==="Web Series"&&item.media_type==="tv")||(activeCategory==="Anime"&&/anime/i.test(item.title+" "+item.overview))||(activeCategory==="Drama"&&/drama/i.test(item.title+" "+item.overview));
+return !alreadyInCollection&&categoryOK;
+});
+tmdbBrowseVisibleResults=results;
+if(!results.length){host.innerHTML='<p class="text-gray-500 text-sm">No titles in this category right now.</p>';return;}
+host.innerHTML=results.map((item,index)=>
+'<article class="card cursor-pointer" onclick="showTMDBBrowseDetails('+index+')">' +
+'<img class="poster" loading="lazy" src="'+(item.poster_path?"https://image.tmdb.org/t/p/w342"+item.poster_path:"https://placehold.co/300x450/191922/ffffff?text=No+Poster")+'" alt="'+escapeHTML(item.title)+'" onerror="this.src=\'https://placehold.co/300x450/191922/ffffff?text=No+Poster\'">' +
+'<div class="p-3"><h3 class="font-bold truncate">'+escapeHTML(item.title)+'</h3><p class="text-gray-400 text-xs mt-1">'+escapeHTML((item.release_date||"").slice(0,4))+' • '+(item.media_type==="tv"?"TV Series":"Movie")+' • ★ '+Number(item.vote_average||0).toFixed(1)+'</p></div></article>'
+).join("");
+}
+async function loadTMDBBrowse(action){
+const requestId=++tmdbBrowseRequestId;
+const title=action==="popular-movies"?"Popular Movies":action==="popular-tv"?"Popular Series":"Trending This Week";
+el("tmdbBrowseTitle").textContent=title;
+el("tmdbBrowseResults").innerHTML='<p class="text-gray-500 text-sm">Loading '+escapeHTML(title)+'...</p>';
+try{
+const {data,error}=await db.functions.invoke("tmdb-public-search",{body:{action}});
+if(requestId!==tmdbBrowseRequestId)return;
+if(error)throw error;
+tmdbBrowseResults=Array.isArray(data?.results)?data.results:[];
+renderTMDBBrowseResults();
+if(!tmdbBrowseResults.length)el("tmdbBrowseMessage").textContent="No titles returned by TMDB.";
+}catch(error){
+if(requestId!==tmdbBrowseRequestId)return;
+el("tmdbBrowseResults").innerHTML='<p class="text-gray-500 text-sm">TMDB discovery is temporarily unavailable.</p>';
+console.warn("TMDB browse failed:",error);
+}
+}
+function showTMDBBrowseDetails(index){
+tmdbPublicVisibleResults=tmdbBrowseVisibleResults;
+showTMDBPublicDetails(index);
+}
 async function handleTMDBPublicSearch(){
 clearTimeout(tmdbPublicSearchTimer);
 const query=(el("search")?.value||"").trim();
@@ -278,6 +328,7 @@ tmdbPublicResults=[];
 tmdbPublicVisibleResults=[];
 tmdbPublicLastQuery="";
 renderTMDBPublicResults();
+renderTMDBBrowseResults();
 return;
 }
 if(query===tmdbPublicLastQuery)return;
