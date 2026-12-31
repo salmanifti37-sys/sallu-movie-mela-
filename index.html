@@ -29,7 +29,7 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 <section class="p-6 text-center">
 <h2 class="text-3xl md:text-5xl font-black">Unlimited <span class="red">Entertainment</span></h2>
 <p class="text-gray-400 mt-3">Movies • Web Series • Anime • Drama</p>
-<input id="search" placeholder="Search movies, series, anime..." oninput="renderMovies();renderAddonCatalogs()" class="max-w-xl mt-6">
+<input id="search" placeholder="Search movies, series, anime..." oninput="renderMovies();handleAddonSearch()" class="max-w-xl mt-6">
 <div class="flex flex-wrap justify-center gap-2 mt-3">
 <button class="btn2" onclick="setCategory('All')">All</button>
 <button class="btn2" onclick="setCategory('Movie')">Movies</button>
@@ -150,6 +150,8 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let movies = [];
 let addonCatalogSections = [];
+let addonSearchResults = {};
+let addonSearchTimer = null;
 let adminMovies = [];
 let currentUser = null;
 let activeCategory = "All";
@@ -630,7 +632,7 @@ if(activeCategory==="Anime")return type==="anime"||genres.includes("anime")||cat
 if(activeCategory==="Drama")return genres.includes("drama")||catalog.name.toLowerCase().includes("drama");
 return true;
 };
-const sections=addonCatalogSections.map(section=>({...section,catalogs:section.catalogs.map(c=>({...c,items:c.items.filter(item=>matchesCategory(item,c)&&[item.name,item.title,item.description,item.releaseInfo,item.year,Array.isArray(item.genres)?item.genres.join(" "):item.genres].join(" ").toLowerCase().includes(q))})).filter(c=>c.items.length)})).filter(section=>section.catalogs.length);
+const sections=addonCatalogSections.map(section=>({...section,catalogs:section.catalogs.map(c=>{const remote=addonSearchResults[c.manifestUrl+"|"+c.type+"|"+c.id]||[];const combined=[...c.items,...remote];const unique=[...new Map(combined.map(item=>[String(item.id||item.name||item.title),item])).values()];return {...c,items:unique.filter(item=>matchesCategory(item,c)&&[item.name,item.title,item.description,item.releaseInfo,item.year,Array.isArray(item.genres)?item.genres.join(" "):item.genres].join(" ").toLowerCase().includes(q))};}).filter(c=>c.items.length)})).filter(section=>section.catalogs.length);
 if(!sections.length){
 host.innerHTML=addonCatalogSections.length?'<p class="text-gray-500 text-sm">No matching addon titles found.</p>':"";
 return;
@@ -650,6 +652,30 @@ ${c.items.map(item=>`
 </div>
 </div>`).join("")}
 </div>`).join("");
+}
+
+async function handleAddonSearch(){
+renderAddonCatalogs();
+clearTimeout(addonSearchTimer);
+const query=(el("search")?.value||"").trim();
+if(query.length<2){addonSearchResults={};renderAddonCatalogs();return;}
+addonSearchTimer=setTimeout(async()=>{
+const jobs=[];
+for(const section of addonCatalogSections){
+for(const catalog of section.catalogs){
+const supportsSearch=Array.isArray(catalog.extra)&&catalog.extra.some(x=>x&&x.name==="search");
+if(!supportsSearch)continue;
+jobs.push((async()=>{
+try{
+const payload=await fetchAddonJson(addonResourceUrl(catalog.manifestUrl,"catalog",catalog.type,catalog.id,"search="+encodeURIComponent(query)));
+addonSearchResults[catalog.manifestUrl+"|"+catalog.type+"|"+catalog.id]=Array.isArray(payload.metas)?payload.metas:[];
+}catch(err){console.warn("Addon search unavailable:",catalog.name,err);}
+})());
+}
+}
+await Promise.all(jobs);
+renderAddonCatalogs();
+},450);
 }
 
 async function loadAddonCatalogs(){
@@ -674,7 +700,7 @@ if(!catalog||!catalog.id||!catalog.type||!catalog.name)continue;
 if(Array.isArray(catalog.extra)&&catalog.extra.some(x=>x&&x.name==="search"&&x.isRequired))continue;
 const payload=await fetchAddonJson(addonResourceUrl(manifestUrl,"catalog",catalog.type,catalog.id));
 const metas=Array.isArray(payload.metas)?payload.metas:[];
-if(metas.length){metas.slice(0,18).forEach(item=>{window.addonMetaCache[manifestUrl+"|"+catalog.type+"|"+String(item.id||"")]=item;});catalogs.push({name:catalog.name,type:catalog.type,items:metas.slice(0,18),manifestUrl});}
+if(metas.length){metas.slice(0,18).forEach(item=>{window.addonMetaCache[manifestUrl+"|"+catalog.type+"|"+String(item.id||"")]=item;});catalogs.push({id:catalog.id,name:catalog.name,type:catalog.type,extra:catalog.extra||[],items:metas.slice(0,18),manifestUrl});}
 }
 if(catalogs.length)sections.push({name:manifest.name||addon.name,catalogs});
 }catch(err){console.warn("Addon catalog unavailable:",addon.name,err);}
