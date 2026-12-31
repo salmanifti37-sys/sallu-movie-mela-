@@ -523,12 +523,14 @@ el("detailContent").innerHTML=`
 <p class="text-sm text-gray-400 mt-2">Rating: ${Number(item.vote_average||0).toFixed(1)}/10</p>
 <p class="mt-4 text-gray-300">${escapeHTML(item.overview||"No description available.")}</p>
 <div id="personalTitleActions" class="flex flex-wrap gap-2 mt-5"></div>
+<div class="mt-6"><h3 class="font-bold text-lg">Where to Watch · India</h3><div id="movieOfNightSources" class="space-y-2 mt-3"><p class="text-gray-500 text-sm">Loading India availability...</p></div></div>
 <div class="mt-6 bg-gray-800/60 rounded-lg p-3"><div class="flex flex-wrap justify-between items-center gap-2"><h3 class="font-bold">Where to Watch · TMDB</h3><select class="!w-auto !my-0 !py-2" onchange="changeProviderRegion(this.value)"><option value="BD" selected>Bangladesh</option><option value="IN">India</option><option value="US">United States</option><option value="GB">United Kingdom</option></select></div><div id="watchProviderResults" class="mt-2"><p class="text-sm text-gray-400">Loading provider information...</p></div></div>
 </div>
 </div>`;
 el("detailModal").classList.remove("hidden");
 renderPersonalButtons();
 loadWatchProviders(item.media_type,item.id,"BD");
+loadMovieOfNightSources(item.title,(item.release_date||"").slice(0,4),item.media_type==="tv"?"Web Series":"Movie");
 }
 function showDetails(id){
 const m=movies.find(x=>String(x.id)===String(id));
