@@ -705,6 +705,17 @@ const terms=normalizeSearchText(query).split(" ").filter(Boolean);
 return !terms.length||terms.every(term=>haystack.includes(term));
 }
 
+function displayAddonBrand(value){
+const original=String(value||"");
+return original
+.replace(/İzlemeli\\.com Katalog/gi,"SalluVerse Catalog")
+.replace(/🎬\\s*İzlemeli\\.com Picks/gi,"🎬 SalluVerse Picks")
+.replace(/İzlemeli\\.com Picks/gi,"SalluVerse Picks")
+.replace(/İzlemeli\\.com/gi,"SalluVerse")
+.replace(/izlemeli\\.com/gi,"SalluVerse")
+.replace(/Send Yours/gi,"Suggest a Title");
+}
+
 function renderAddonCatalogs(){
 const host=el("addonCatalogs");
 if(!host)return;
@@ -727,10 +738,10 @@ return;
 }
 host.innerHTML=sections.map(section=>`
 <div class="space-y-4">
-<h2 class="text-xl font-bold red">${escapeHTML(section.name)}</h2>
+<h2 class="text-xl font-bold red">${escapeHTML(displayAddonBrand(section.name))}</h2>
 ${section.catalogs.map(c=>`
 <div>
-<h3 class="font-bold mb-3">${escapeHTML(c.name)}</h3>
+<h3 class="font-bold mb-3">${escapeHTML(displayAddonBrand(c.name))}</h3>
 <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
 ${c.items.map(item=>`
 <article class="card cursor-pointer" onclick="showAddonDetails('${encodeURIComponent(c.manifestUrl)}','${escapeHTML(c.type)}','${encodeURIComponent(item.id||"")}')">
