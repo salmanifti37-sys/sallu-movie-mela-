@@ -56,7 +56,7 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 </main>
 <footer class="px-4 py-8 border-t border-gray-800 text-center text-xs text-gray-500">This product uses the TMDB API but is not endorsed or certified by TMDB. Metadata and provider availability are supplied by TMDB and may vary by region. <a class="underline" href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a></footer>
 
-<div id="myLibraryModal" class="modal hidden"><div class="max-w-3xl mx-auto bg-gray-900 p-5 rounded-xl my-5"><div class="flex justify-between items-center"><h2 class="text-2xl font-bold red">My Library</h2><button class="btn2" onclick="closeMyLibrary()">✕</button></div><div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-5"><section><h3 class="font-bold mb-3">Plan to Watch</h3><div id="personalWatchlist" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">Watching</h3><div id="personalWatching" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">Completed</h3><div id="personalWatched" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">On Hold</h3><div id="personalOnHold" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">Dropped</h3><div id="personalDropped" class="space-y-2"></div></section></div><p class="text-xs text-gray-500 mt-5">Your personal lists are saved in this browser on this device.</p></div></div>
+<div id="myLibraryModal" class="modal hidden"><div class="max-w-3xl mx-auto bg-gray-900 p-5 rounded-xl my-5"><div class="flex justify-between items-center gap-3"><h2 class="text-2xl font-bold red">My Library</h2><button class="btn2" onclick="closeMyLibrary()">✕</button></div><div class="flex flex-wrap gap-2 mt-4"><button class="btn2 text-sm" onclick="exportPersonalLibrary()">Export Backup</button><button class="btn2 text-sm" onclick="document.getElementById('personalLibraryImport').click()">Import Backup</button><input id="personalLibraryImport" type="file" accept="application/json,.json" class="hidden" onchange="importPersonalLibrary(event)"></div><p id="personalLibraryBackupMessage" class="text-xs text-gray-500 mt-2">Backup your watchlists to move them to another browser or device.</p><div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-5"><section><h3 class="font-bold mb-3">Plan to Watch</h3><div id="personalWatchlist" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">Watching</h3><div id="personalWatching" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">Completed</h3><div id="personalWatched" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">On Hold</h3><div id="personalOnHold" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">Dropped</h3><div id="personalDropped" class="space-y-2"></div></section></div><p class="text-xs text-gray-500 mt-5">Your personal lists are saved in this browser on this device.</p></div></div>
 
 <div id="detailModal" class="modal hidden">
 <div class="max-w-2xl mx-auto bg-gray-900 p-5 rounded-xl mt-8">
@@ -415,6 +415,35 @@ el("personalDropped").innerHTML=render(readPersonalList(PERSONAL_DROPPED_KEY),"N
 function removePersonalTitle(key){
 for(const listKey of allPersonalKeys())writePersonalList(listKey,readPersonalList(listKey).filter(x=>personalKey(x)!==key));
 renderPersonalLibrary();renderPersonalButtons();
+}
+function exportPersonalLibrary(){
+try{
+const backup={app:"Sallu Movie Mela",format:"personal-library",version:1,exportedAt:new Date().toISOString(),lists:{}};
+for(const key of allPersonalKeys())backup.lists[key]=readPersonalList(key);
+const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+const url=URL.createObjectURL(blob);
+const a=document.createElement("a");a.href=url;a.download="sallu-movie-mela-library-backup.json";
+document.body.appendChild(a);a.click();a.remove();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+el("personalLibraryBackupMessage").textContent="Backup exported. Keep the JSON file somewhere safe.";
+}catch(error){el("personalLibraryBackupMessage").textContent="Export failed: "+error.message;}
+}
+async function importPersonalLibrary(event){
+const file=event.target.files?.[0];if(!file)return;
+try{
+if(file.size>2097152)throw new Error("Backup file is too large (2 MB limit).");
+const backup=JSON.parse(await file.text());
+if(backup?.format!=="personal-library"||backup?.version!==1||!backup?.lists||typeof backup.lists!=="object")throw new Error("Unsupported Sallu Movie Mela backup.");
+const allowed=new Set(allPersonalKeys());let imported=0;
+for(const key of allowed){
+if(!Array.isArray(backup.lists[key]))continue;
+const clean=backup.lists[key].filter(item=>item&&typeof item==="object"&&typeof item.title==="string").slice(0,1000).map(item=>({...item,title:String(item.title).slice(0,300),poster:safeUrl(item.poster)||"",overview:String(item.overview||"").slice(0,5000),year:String(item.year||"").slice(0,12)}));
+writePersonalList(key,clean);imported+=clean.length;
+}
+renderPersonalLibrary();renderPersonalButtons();
+el("personalLibraryBackupMessage").textContent="Backup imported. "+imported+" entries restored.";
+}catch(error){el("personalLibraryBackupMessage").textContent="Import failed: "+error.message;}
+finally{event.target.value="";}
 }
 function openMyLibrary(){renderPersonalLibrary();el("myLibraryModal").classList.remove("hidden");}
 function closeMyLibrary(){el("myLibraryModal").classList.add("hidden");}
