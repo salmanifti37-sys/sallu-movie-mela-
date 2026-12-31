@@ -618,7 +618,7 @@ if(!response.ok)throw new Error("HTTP "+response.status);
 return await response.json();
 }
 function normalizeSearchText(value){
-return String(value||"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
+return String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
 }
 function matchesSearch(value,query){
 const haystack=normalizeSearchText(value);
