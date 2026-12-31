@@ -697,17 +697,25 @@ if(!manifest||!Array.isArray(manifest.catalogs))continue;
 const catalogs=[];
 for(const catalog of manifest.catalogs.slice(0,12)){
 if(!catalog||!catalog.id||!catalog.type||!catalog.name)continue;
-if(Array.isArray(catalog.extra)&&catalog.extra.some(x=>x&&x.name==="search"&&x.isRequired))continue;
+const extras=Array.isArray(catalog.extra)?catalog.extra:[];
+const supportsSearch=extras.some(x=>x&&x.name==="search");
+let metas=[];
+if(!extras.some(x=>x&&x.name==="search"&&x.isRequired)){
+try{
 const payload=await fetchAddonJson(addonResourceUrl(manifestUrl,"catalog",catalog.type,catalog.id));
-const metas=Array.isArray(payload.metas)?payload.metas:[];
-if(metas.length){metas.slice(0,18).forEach(item=>{window.addonMetaCache[manifestUrl+"|"+catalog.type+"|"+String(item.id||"")]=item;});catalogs.push({id:catalog.id,name:catalog.name,type:catalog.type,extra:catalog.extra||[],items:metas.slice(0,18),manifestUrl});}
+metas=Array.isArray(payload.metas)?payload.metas:[];
+}catch(err){if(!supportsSearch)throw err;console.warn("Default catalog unavailable; search endpoint may still work:",catalog.name,err);}
+}
+metas.slice(0,18).forEach(item=>{window.addonMetaCache[manifestUrl+"|"+catalog.type+"|"+String(item.id||"")]=item;});
+if(metas.length||supportsSearch)catalogs.push({id:catalog.id,name:catalog.name,type:catalog.type,extra:extras,items:metas.slice(0,18),manifestUrl});
 }
 if(catalogs.length)sections.push({name:manifest.name||addon.name,catalogs});
 }catch(err){console.warn("Addon catalog unavailable:",addon.name,err);}
 }
 if(!sections.length){addonCatalogSections=[];host.innerHTML='<p class="text-gray-500 text-sm">No compatible catalogs could be loaded. The addon server may not support browser CORS or the standard catalog protocol.</p>';return;}
 addonCatalogSections=sections;
-renderAddonCatalogs()
+renderAddonCatalogs();
+if((el("search")?.value||"").trim().length>=2)handleAddonSearch()
 }catch(err){
 console.error("Addon catalogs failed:",err);
 host.innerHTML='<p class="text-gray-500 text-sm">Community catalogs could not be loaded.</p>';
