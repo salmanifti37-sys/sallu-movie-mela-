@@ -54,7 +54,7 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 <div id="addonCatalogs"><p class="text-gray-500 text-sm">Loading community catalogs...</p></div>
 </section>
 </main>
-<footer class="px-4 py-8 border-t border-gray-800 text-center text-xs text-gray-500">This product uses the TMDB API but is not endorsed or certified by TMDB. Metadata and provider availability are supplied by TMDB and may vary by region. <a class="underline" href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a></footer>
+<footer class="px-4 py-8 border-t border-gray-800 text-center text-xs text-gray-500">This product uses the TMDB API but is not endorsed or certified by TMDB. Metadata and provider availability are supplied by TMDB and Watchmode and may vary by region. <a class="underline" href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> · <a class="underline" href="https://www.watchmode.com" target="_blank" rel="noopener">Watchmode</a></footer>
 
 <div id="myLibraryModal" class="modal hidden"><div class="max-w-3xl mx-auto bg-gray-900 p-5 rounded-xl my-5"><div class="flex justify-between items-center gap-3"><h2 class="text-2xl font-bold red">My Library</h2><button class="btn2" onclick="closeMyLibrary()">✕</button></div><div class="flex flex-wrap gap-2 mt-4"><button class="btn2 text-sm" onclick="exportPersonalLibrary()">Export Backup</button><button class="btn2 text-sm" onclick="document.getElementById('personalLibraryImport').click()">Import Backup</button><input id="personalLibraryImport" type="file" accept="application/json,.json" class="hidden" onchange="importPersonalLibrary(event)"></div><p id="personalLibraryBackupMessage" class="text-xs text-gray-500 mt-2">Backup your watchlists to move them to another browser or device.</p><div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-5"><section><h3 class="font-bold mb-3">Plan to Watch</h3><div id="personalWatchlist" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">Watching</h3><div id="personalWatching" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">Completed</h3><div id="personalWatched" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">On Hold</h3><div id="personalOnHold" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">Dropped</h3><div id="personalDropped" class="space-y-2"></div></section></div><p class="text-xs text-gray-500 mt-5">Your personal lists are saved in this browser on this device.</p></div></div>
 
@@ -510,6 +510,38 @@ function changeProviderRegion(region){
 if(currentPersonalTitle?.media_type&&currentPersonalTitle?.id)loadWatchProviders(currentPersonalTitle.media_type,currentPersonalTitle.id,region);
 }
 
+async function loadWatchmodeSources(mediaType,id,region){
+const host=el("watchmodeResults");if(!host)return;
+host.innerHTML='<p class="text-sm text-gray-400">Checking Watchmode availability...</p>';
+try{
+const {data,error}=await db.functions.invoke("watchmode-sources",{body:{media_type:mediaType,id:Number(id),region}});
+if(error)throw error;
+if(data?.error){host.innerHTML='<p class="text-sm text-gray-400">'+escapeHTML(data.error)+'</p>';return;}
+const sources=Array.isArray(data?.sources)?data.sources:[];
+if(!sources.length){host.innerHTML='<p class="text-sm text-gray-500">No Watchmode sources found for '+escapeHTML(region)+'. Your API plan may not include this region.</p>';return;}
+const labels={sub:"Subscription",free:"Free",rent:"Rent",buy:"Buy",tve:"TV provider"};
+const groups=["sub","free","rent","buy","tve"];
+host.innerHTML=groups.map(type=>{
+const items=sources.filter(source=>source.type===type);
+if(!items.length)return "";
+return '<div class="mt-3"><h4 class="text-sm font-semibold text-gray-300 mb-2">'+(labels[type]||type)+'</h4><div class="grid sm:grid-cols-2 gap-2">'+items.map(source=>{
+const link=safeUrl(source.web_url)||safeUrl(source.android_url)||safeUrl(source.ios_url);
+const price=source.price!==null&&source.price!==undefined?' · '+escapeHTML(String(source.price)):'';
+const format=source.format?' · '+escapeHTML(source.format):'';
+const tvInfo=source.seasons?' · '+escapeHTML(String(source.seasons))+' seasons':'';
+const title=escapeHTML(source.name);
+return '<div class="bg-gray-900 rounded-lg p-3"><div class="font-semibold text-sm">'+title+'</div><div class="text-xs text-gray-400 mt-1">'+escapeHTML(source.region||region)+price+format+tvInfo+'</div>'+(link?'<a class="inline-block text-red-300 underline text-xs mt-2" target="_blank" rel="noopener noreferrer" href="'+escapeHTML(link)+'">Open service</a>':'<p class="text-xs text-gray-500 mt-2">No direct service link supplied.</p>')+'</div>';
+}).join("")+'</div></div>';
+}).join("");
+}catch(error){
+console.warn("Watchmode sources failed:",error);
+host.innerHTML='<p class="text-sm text-gray-500">Watchmode is not connected yet or is temporarily unavailable.</p>';
+}
+}
+function changeWatchmodeRegion(region){
+if(currentPersonalTitle?.media_type&&currentPersonalTitle?.id&&["BD","IN","US","GB"].includes(region))loadWatchmodeSources(currentPersonalTitle.media_type,currentPersonalTitle.id,region);
+}
+
 function showTMDBPublicDetails(index){
 const item=tmdbPublicVisibleResults[index];
 if(!item)return;
@@ -523,13 +555,15 @@ el("detailContent").innerHTML=`
 <p class="text-sm text-gray-400 mt-2">Rating: ${Number(item.vote_average||0).toFixed(1)}/10</p>
 <p class="mt-4 text-gray-300">${escapeHTML(item.overview||"No description available.")}</p>
 <div id="personalTitleActions" class="flex flex-wrap gap-2 mt-5"></div>
-<div class="mt-6 bg-gray-800/60 rounded-lg p-3"><div class="flex flex-wrap justify-between items-center gap-2"><h3 class="font-bold">Where to Watch</h3><select class="!w-auto !my-0 !py-2" onchange="changeProviderRegion(this.value)"><option value="BD" selected>Bangladesh</option><option value="IN">India</option><option value="US">United States</option><option value="GB">United Kingdom</option></select></div><div id="watchProviderResults" class="mt-2"><p class="text-sm text-gray-400">Loading provider information...</p></div></div>
-<p class="text-xs text-gray-500 mt-5">TMDB discovery metadata only. Provider listings are supplied by TMDB and may not cover every service.</p>
+<div class="mt-6 bg-gray-800/60 rounded-lg p-3"><div class="flex flex-wrap justify-between items-center gap-2"><h3 class="font-bold">Where to Watch · TMDB</h3><select class="!w-auto !my-0 !py-2" onchange="changeProviderRegion(this.value)"><option value="BD" selected>Bangladesh</option><option value="IN">India</option><option value="US">United States</option><option value="GB">United Kingdom</option></select></div><div id="watchProviderResults" class="mt-2"><p class="text-sm text-gray-400">Loading provider information...</p></div></div>
+<div class="mt-4 bg-gray-800/60 rounded-lg p-3"><div class="flex flex-wrap justify-between items-center gap-2"><h3 class="font-bold">Where to Watch · Watchmode</h3><select class="!w-auto !my-0 !py-2" onchange="changeWatchmodeRegion(this.value)"><option value="BD" selected>Bangladesh</option><option value="IN">India</option><option value="US">United States</option><option value="GB">United Kingdom</option></select></div><div id="watchmodeResults" class="mt-2"><p class="text-sm text-gray-400">Loading Watchmode availability...</p></div></div>
+<p class="text-xs text-gray-500 mt-5">Availability is supplied by TMDB and Watchmode. Service coverage and links vary by country and subscription plan.</p>
 </div>
 </div>`;
 el("detailModal").classList.remove("hidden");
 renderPersonalButtons();
 loadWatchProviders(item.media_type,item.id,"BD");
+loadWatchmodeSources(item.media_type,item.id,"BD");
 }
 function showDetails(id){
 const m=movies.find(x=>String(x.id)===String(id));
