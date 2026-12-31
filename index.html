@@ -155,6 +155,7 @@ let addonSearchResults = {};
 let addonSearchTimer = null;
 let tmdbPublicSearchTimer = null;
 let tmdbPublicResults = [];
+let tmdbPublicVisibleResults = [];
 let tmdbPublicRequestId = 0;
 let tmdbPublicLastQuery = "";
 let adminMovies = [];
@@ -238,9 +239,12 @@ const query=(el("search")?.value||"").trim();
 if(!section||!host)return;
 if(query.length<2){section.classList.add("hidden");host.innerHTML="";return;}
 const results=tmdbPublicResults.filter(item=>{
+const alreadyInCollection=movies.some(m=>normalizeSearchText(m.title)===normalizeSearchText(item.title));
+if(alreadyInCollection)return false;
 const categoryOK=activeCategory==="All"||(activeCategory==="Movie"&&item.media_type==="movie")||(activeCategory==="Web Series"&&item.media_type==="tv")||(activeCategory==="Anime"&&/anime/i.test(item.title+" "+item.overview))||(activeCategory==="Drama"&&/drama/i.test(item.title+" "+item.overview));
 return categoryOK;
 });
+tmdbPublicVisibleResults=results;
 section.classList.remove("hidden");
 if(!results.length){host.innerHTML="";return;}
 host.innerHTML=results.map((item,index)=>`
@@ -255,6 +259,7 @@ const query=(el("search")?.value||"").trim();
 if(query.length<2){
 tmdbPublicRequestId++;
 tmdbPublicResults=[];
+tmdbPublicVisibleResults=[];
 tmdbPublicLastQuery="";
 renderTMDBPublicResults();
 return;
@@ -283,11 +288,7 @@ renderTMDBPublicResults();
 },500);
 }
 function showTMDBPublicDetails(index){
-const queryResults=tmdbPublicResults.filter(item=>{
-const q=(el("search")?.value||"").trim();
-return q.length>=2;
-});
-const item=queryResults[index];
+const item=tmdbPublicVisibleResults[index];
 if(!item)return;
 el("detailContent").innerHTML=`
 <div class="grid sm:grid-cols-3 gap-5">
