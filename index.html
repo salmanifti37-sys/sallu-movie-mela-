@@ -23,7 +23,7 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 
 <header class="p-4 border-b border-gray-800 flex justify-between items-center">
 <h1 class="text-2xl font-black red">SALLU <span class="text-white">MOVIE MELA</span></h1>
-<button class="btn" onclick="openLogin()">ADMIN</button>
+<div class="flex gap-2"><button class="btn2" onclick="openMyLibrary()">MY LIBRARY</button><button class="btn" onclick="openLogin()">ADMIN</button></div>
 </header>
 
 <section class="p-6 text-center">
@@ -53,6 +53,9 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 <div id="addonCatalogs"><p class="text-gray-500 text-sm">Loading community catalogs...</p></div>
 </section>
 </main>
+<footer class="px-4 py-8 border-t border-gray-800 text-center text-xs text-gray-500">This product uses the TMDB API but is not endorsed or certified by TMDB. Metadata and provider availability are supplied by TMDB and may vary by region. <a class="underline" href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a></footer>
+
+<div id="myLibraryModal" class="modal hidden"><div class="max-w-3xl mx-auto bg-gray-900 p-5 rounded-xl my-5"><div class="flex justify-between items-center"><h2 class="text-2xl font-bold red">My Library</h2><button class="btn2" onclick="closeMyLibrary()">✕</button></div><div class="grid md:grid-cols-2 gap-5 mt-5"><section><h3 class="font-bold mb-3">Watchlist</h3><div id="personalWatchlist" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">Watched</h3><div id="personalWatched" class="space-y-2"></div></section></div><p class="text-xs text-gray-500 mt-5">Your personal lists are saved in this browser on this device.</p></div></div>
 
 <div id="detailModal" class="modal hidden">
 <div class="max-w-2xl mx-auto bg-gray-900 p-5 rounded-xl mt-8">
@@ -185,6 +188,9 @@ let adminMovies = [];
 let currentUser = null;
 let activeCategory = "All";
 let editingId = null;
+let currentPersonalTitle = null;
+const PERSONAL_WATCHLIST_KEY = "sallumoviemela_watchlist_v1";
+const PERSONAL_WATCHED_KEY = "sallumoviemela_watched_v1";
 
 const el = id => document.getElementById(id);
 
@@ -355,9 +361,66 @@ renderTMDBPublicResults();
 }
 },500);
 }
+function readPersonalList(key){
+try{const value=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(value)?value:[];}catch{return [];}
+}
+function writePersonalList(key,items){
+try{localStorage.setItem(key,JSON.stringify(items));}catch(error){console.warn("Personal library storage unavailable:",error);}
+}
+function personalKey(item){return String(item?.key||((item?.media_type&&item?.id)?"tmdb:"+item.media_type+":"+item.id:"local:"+item?.id));}
+function setPersonalStatus(status){
+if(!currentPersonalTitle)return;
+const key=personalKey(currentPersonalTitle);
+const listKey=status==="watchlist"?PERSONAL_WATCHLIST_KEY:PERSONAL_WATCHED_KEY;
+const otherKey=status==="watchlist"?PERSONAL_WATCHED_KEY:PERSONAL_WATCHLIST_KEY;
+const list=readPersonalList(listKey);
+const exists=list.some(x=>personalKey(x)===key);
+writePersonalList(listKey,exists?list.filter(x=>personalKey(x)!==key):[...list,currentPersonalTitle].slice(-300));
+writePersonalList(otherKey,readPersonalList(otherKey).filter(x=>personalKey(x)!==key));
+renderPersonalButtons();
+}
+function renderPersonalButtons(){
+const host=el("personalTitleActions");if(!host||!currentPersonalTitle)return;
+const key=personalKey(currentPersonalTitle);
+const saved=readPersonalList(PERSONAL_WATCHLIST_KEY).some(x=>personalKey(x)===key);
+const watched=readPersonalList(PERSONAL_WATCHED_KEY).some(x=>personalKey(x)===key);
+host.innerHTML='<button class="btn2 text-sm" onclick="setPersonalStatus(\'watchlist\')">'+(saved?"✓ In Watchlist":"+ Watchlist")+'</button><button class="btn2 text-sm" onclick="setPersonalStatus(\'watched\')">'+(watched?"✓ Watched":"+ Mark Watched")+'</button>';
+}
+function renderPersonalLibrary(){
+const render=(items,empty)=>items.length?items.map(item=>'<div class="bg-gray-800 p-3 rounded-lg flex items-center gap-3"><img class="w-12 h-16 rounded object-cover" src="'+escapeHTML(item.poster||"https://placehold.co/100x150/191922/ffffff?text=Poster")+'" alt=""><div class="min-w-0 flex-1"><b class="block truncate">'+escapeHTML(item.title||"Untitled")+'</b><p class="text-xs text-gray-400">'+escapeHTML(item.year||"")+' • '+escapeHTML(item.media_type==="tv"?"Series":item.media_type==="movie"?"Movie":"My collection")+'</p></div><button class="btn2 text-xs" onclick="removePersonalTitle(\''+escapeHTML(personalKey(item))+'\')">Remove</button></div>').join(""):'<p class="text-sm text-gray-500">'+empty+'</p>';
+el("personalWatchlist").innerHTML=render(readPersonalList(PERSONAL_WATCHLIST_KEY),"Your watchlist is empty.");
+el("personalWatched").innerHTML=render(readPersonalList(PERSONAL_WATCHED_KEY),"No watched titles saved yet.");
+}
+function removePersonalTitle(key){
+for(const listKey of [PERSONAL_WATCHLIST_KEY,PERSONAL_WATCHED_KEY])writePersonalList(listKey,readPersonalList(listKey).filter(x=>personalKey(x)!==key));
+renderPersonalLibrary();renderPersonalButtons();
+}
+function openMyLibrary(){renderPersonalLibrary();el("myLibraryModal").classList.remove("hidden");}
+function closeMyLibrary(){el("myLibraryModal").classList.add("hidden");}
+
+async function loadWatchProviders(mediaType,id,region){
+const host=el("watchProviderResults");if(!host)return;
+host.innerHTML='<p class="text-sm text-gray-400">Checking legal availability...</p>';
+try{
+const {data,error}=await db.functions.invoke("tmdb-public-search",{body:{action:"watch-providers",media_type:mediaType,id:Number(id),region}});
+if(error)throw error;
+if(!data?.available){host.innerHTML='<p class="text-sm text-gray-500">TMDB has no provider listings for this title in '+escapeHTML(region)+'. Availability can differ by country.</p>';return;}
+const labels={flatrate:"Subscription",free:"Free",ads:"Free with ads",rent:"Rent",buy:"Buy"};
+host.innerHTML=Object.entries(labels).map(([key,label])=>{
+const providers=data.providers?.[key]||[];
+if(!providers.length)return "";
+return '<div class="mt-3"><h4 class="text-sm font-semibold text-gray-300 mb-2">'+label+'</h4><div class="flex flex-wrap gap-3">'+providers.map(p=>'<div class="flex items-center gap-2 bg-gray-800 rounded-lg p-2"><img class="w-9 h-9 rounded-lg" src="https://image.tmdb.org/t/p/w92'+escapeHTML(p.logo_path||"")+'" alt="" onerror="this.style.display=\'none\'"><span class="text-sm">'+escapeHTML(p.provider_name)+'</span></div>').join("")+'</div></div>';
+}).join("")+(data.link?'<a class="inline-block text-red-300 underline text-sm mt-4" target="_blank" rel="noopener noreferrer" href="'+escapeHTML(data.link)+'">View availability on TMDB</a>':"");
+}catch(error){console.warn("Watch providers failed:",error);host.innerHTML='<p class="text-sm text-gray-500">Provider information is temporarily unavailable.</p>';}
+}
+function changeProviderRegion(region){
+if(currentPersonalTitle?.media_type&&currentPersonalTitle?.id)loadWatchProviders(currentPersonalTitle.media_type,currentPersonalTitle.id,region);
+}
+
 function showTMDBPublicDetails(index){
 const item=tmdbPublicVisibleResults[index];
 if(!item)return;
+currentPersonalTitle={key:"tmdb:"+item.media_type+":"+item.id,id:item.id,media_type:item.media_type,title:item.title,year:(item.release_date||"").slice(0,4),poster:item.poster_path?"https://image.tmdb.org/t/p/w342"+item.poster_path:"",overview:item.overview||""};
 el("detailContent").innerHTML=`
 <div class="grid sm:grid-cols-3 gap-5">
 <img class="w-full rounded-lg" src="${item.poster_path?"https://image.tmdb.org/t/p/w500"+item.poster_path:"https://placehold.co/300x450/191922/ffffff?text=No+Poster"}" alt="${escapeHTML(item.title)}">
@@ -366,38 +429,36 @@ el("detailContent").innerHTML=`
 <p class="text-gray-400 mt-2">${escapeHTML((item.release_date||"").slice(0,4))} • ${item.media_type==="tv"?"TV Series":"Movie"} • TMDB</p>
 <p class="text-sm text-gray-400 mt-2">Rating: ${Number(item.vote_average||0).toFixed(1)}/10</p>
 <p class="mt-4 text-gray-300">${escapeHTML(item.overview||"No description available.")}</p>
-<p class="text-xs text-gray-500 mt-5">This is a TMDB discovery result, not a title already available in your site's collection.</p>
+<div id="personalTitleActions" class="flex flex-wrap gap-2 mt-5"></div>
+<div class="mt-6 bg-gray-800/60 rounded-lg p-3"><div class="flex flex-wrap justify-between items-center gap-2"><h3 class="font-bold">Where to Watch</h3><select class="!w-auto !my-0 !py-2" onchange="changeProviderRegion(this.value)"><option value="BD" selected>Bangladesh</option><option value="IN">India</option><option value="US">United States</option><option value="GB">United Kingdom</option></select></div><div id="watchProviderResults" class="mt-2"><p class="text-sm text-gray-400">Loading provider information...</p></div></div>
+<p class="text-xs text-gray-500 mt-5">TMDB discovery metadata only. Provider listings are supplied by TMDB and may not cover every service.</p>
 </div>
 </div>`;
 el("detailModal").classList.remove("hidden");
+renderPersonalButtons();
+loadWatchProviders(item.media_type,item.id,"BD");
 }
-
 function showDetails(id){
 const m=movies.find(x=>String(x.id)===String(id));
 if(!m)return;
-
+currentPersonalTitle={key:"local:"+m.id,id:m.id,media_type:"local",title:m.title,year:m.release_year||"",poster:m.poster_url||"",overview:m.description||""};
 el("detailContent").innerHTML=`
 <div class="grid sm:grid-cols-3 gap-5">
-<img class="w-full rounded-lg" src="${escapeHTML(m.poster_url||"")}"
-onerror="this.src='https://placehold.co/300x450/191922/ffffff?text=No+Poster'">
+<img class="w-full rounded-lg" src="${escapeHTML(m.poster_url||"")}" onerror="this.src='https://placehold.co/300x450/191922/ffffff?text=No+Poster'">
 <div class="sm:col-span-2">
 <h2 class="text-2xl font-bold">${escapeHTML(m.title)}</h2>
 <p class="text-gray-400 mt-2">${escapeHTML(m.release_year||"")} • ${escapeHTML(m.category||"")}</p>
 <p class="text-sm text-gray-400 mt-2">${escapeHTML(m.language||"")} • ${escapeHTML(m.genre||"")}</p>
 <p class="mt-4 text-gray-300">${escapeHTML(m.description||"No description available.")}</p>
-<div class="flex flex-wrap gap-2 mt-5">
-${m.watch_url?`<a class="btn" target="_blank" rel="noopener" href="${escapeHTML(m.watch_url)}">WATCH NOW</a>`:""}
-${m.download_url?`<a class="btn2" target="_blank" rel="noopener" href="${escapeHTML(m.download_url)}">DOWNLOAD</a>`:""}
-${m.trailer_url?`<a class="btn2" target="_blank" rel="noopener" href="${escapeHTML(m.trailer_url)}">TRAILER</a>`:""}
-</div>
+<div id="personalTitleActions" class="flex flex-wrap gap-2 mt-5"></div>
+<div class="flex flex-wrap gap-2 mt-3">${m.watch_url?`<a class="btn" target="_blank" rel="noopener" href="${escapeHTML(m.watch_url)}">WATCH NOW</a>`:""}${m.trailer_url?`<a class="btn2" target="_blank" rel="noopener" href="${escapeHTML(m.trailer_url)}">TRAILER</a>`:""}</div>
 <div class="mt-6"><h3 class="font-bold text-lg">Available authorized sources</h3><div id="publicMovieSources" class="space-y-2 mt-3"><p class="text-gray-500 text-sm">Loading sources...</p></div></div>
-</div>
 </div>
 </div>`;
 el("detailModal").classList.remove("hidden");
+renderPersonalButtons();
 loadPublicMovieSources(m.id);
 }
-
 async function loadPublicMovieSources(movieId){
 const host=el("publicMovieSources");if(!host)return;
 const r=await db.from("movie_sources").select("id,label,url,source_type,access_note").eq("movie_id",movieId).eq("is_active",true).eq("rights_confirmed",true).order("display_order").order("id");
