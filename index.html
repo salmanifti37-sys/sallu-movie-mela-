@@ -536,7 +536,14 @@ enabled:false,
 updated_at:new Date().toISOString()
 }));
 el("repoMessage").textContent="Found "+rows.length+" addon(s). Saving metadata...";
-const {error}=await db.from("plugin_settings").upsert(rows,{onConflict:"provider_id",ignoreDuplicates:true});
+const {data:existing,error:existingError}=await db.from("plugin_settings").select("provider_id,enabled").in("provider_id",rows.map(r=>r.provider_id));
+if(existingError){
+el("repoMessage").textContent="Could not check saved addons: "+existingError.message;
+return;
+}
+const enabledMap=Object.fromEntries((existing||[]).map(x=>[x.provider_id,!!x.enabled]));
+const refreshedRows=rows.map(r=>({...r,enabled:enabledMap[r.provider_id]??false}));
+const {error}=await db.from("plugin_settings").upsert(refreshedRows,{onConflict:"provider_id"});
 if(error){
 el("repoMessage").textContent="Manifest found, but saving failed: "+error.message;
 return;
