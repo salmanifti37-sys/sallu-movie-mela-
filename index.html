@@ -124,21 +124,21 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 <div id="pluginModal" class="modal hidden">
 <div class="max-w-2xl mx-auto bg-gray-900 p-5 rounded-xl my-5">
 <div class="flex justify-between items-center">
-<h2 class="text-xl font-bold">Addon Repository Hub</h2>
+<h2 class="text-xl font-bold red">SalluVerse Plugin Manager</h2>
 <button class="btn2" onclick="closePlugins()">✕</button>
 </div>
-<p class="text-gray-400 text-sm mt-2">Paste a GitHub repository URL or a direct manifest.json URL. The hub reads addon metadata and download links.</p>
+<p class="text-gray-400 text-sm mt-2">Add repositories, inspect plugin compatibility, and manage supported catalog addons. Nuvio stream/scraper plugins are identified but never executed by this website.</p>
 <input id="repoUrl" placeholder="https://github.com/owner/repository">
 <button class="btn w-full" onclick="loadRepository()">+ Add / Refresh Repository</button>
 <p id="repoMessage" class="text-sm text-gray-400 mt-2"></p>
 <div id="repoInfo" class="mt-4 text-sm space-y-2"></div>
 <hr class="border-gray-700 my-5">
 <div class="flex items-center justify-between">
-<h3 class="font-bold">Saved Addons</h3>
+<h3 class="font-bold">Installed Plugins & Repositories</h3>
 <button class="btn2 text-sm" onclick="loadInstalledAddons()">Refresh</button>
 </div>
 <div id="installedAddons" class="mt-3 space-y-2"><p class="text-gray-400">Loading...</p></div>
-<p class="text-xs text-gray-500 mt-4">Safety: this hub stores addon details and links only. It does not run or inject third-party JavaScript into your website.</p>
+<div class="bg-gray-800 rounded-lg p-3 mt-4 text-xs text-gray-300"><b class="text-green-300">Supported:</b> standard catalog + metadata manifests (titles, posters, descriptions).<br><b class="text-yellow-300">Not executable:</b> Nuvio stream/scraper plugins and remote JavaScript. These need a separately reviewed, compatible provider adapter.</div>
 </div>
 </div>
 
@@ -670,7 +670,9 @@ el("installedAddons").innerHTML=data.map(a=>`
 </div>
 <span class="text-xs ${a.enabled?"text-green-400":"text-yellow-300"}">${a.enabled?"Enabled":"Disabled"}</span>
 </div>
+<p id="compat-${escapeHTML(a.provider_id)}" class="text-xs mt-2 text-gray-400">Compatibility not checked yet.</p>
 <div class="flex flex-wrap gap-2 mt-3">
+<button class="btn2 text-sm" onclick="checkAddonCompatibility('${escapeHTML(a.provider_id)}','${escapeHTML(a.manifest_url||"")}')">Check compatibility</button>
 <button class="btn2 text-sm" onclick="toggleAddon('${escapeHTML(a.provider_id)}',${!a.enabled})">${a.enabled?"Disable":"Enable"}</button>
 ${a.download_url?`<a class="btn2 text-sm" target="_blank" rel="noopener noreferrer" href="${escapeHTML(a.download_url)}">Open addon link</a>`:""}
 ${a.manifest_url?`<a class="btn2 text-sm" target="_blank" rel="noopener noreferrer" href="${escapeHTML(a.manifest_url)}">Manifest</a>`:""}
@@ -865,8 +867,39 @@ el("detailContent").innerHTML='<div class="grid sm:grid-cols-3 gap-5"><img class
 }
 }
 
+async function checkAddonCompatibility(id,manifestUrl){
+if(!currentUser||!(await isAdmin(currentUser)))return;
+const status=el("compat-"+id);
+if(status)status.textContent="Checking manifest...";
+try{
+const url=safeUrl(manifestUrl);
+if(!url)throw new Error("No valid manifest URL");
+const manifest=await fetchAddonJson(url);
+const compatible=Array.isArray(manifest.catalogs);
+if(status){
+status.textContent=compatible
+?"Compatible: catalog + metadata"
+:"Not compatible: Nuvio/stream plugin or unsupported manifest";
+status.className="text-xs mt-2 "+(compatible?"text-green-300":"text-yellow-300");
+}
+return compatible;
+}catch(error){
+if(status){status.textContent="Could not verify manifest: "+error.message;status.className="text-xs mt-2 text-red-300";}
+return false;
+}
+}
+
 async function toggleAddon(id,enabled){
 if(!currentUser||!(await isAdmin(currentUser)))return;
+if(enabled){
+const {data,error:readError}=await db.from("plugin_settings").select("manifest_url").eq("provider_id",id).maybeSingle();
+if(readError||!data?.manifest_url){alert("Cannot enable: manifest URL is missing.");return;}
+const compatible=await checkAddonCompatibility(id,data.manifest_url);
+if(!compatible){
+alert("This plugin is not a supported catalog addon. SalluVerse does not execute Nuvio stream/scraper code.");
+return;
+}
+}
 const {error}=await db.from("plugin_settings").update({enabled,updated_at:new Date().toISOString()}).eq("provider_id",id);
 if(error){alert("Could not update addon: "+error.message);return;}
 await loadInstalledAddons();
