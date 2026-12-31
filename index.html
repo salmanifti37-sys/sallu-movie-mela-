@@ -623,6 +623,7 @@ if(error)throw error;
 const installed=(data||[]).filter(x=>safeUrl(x.manifest_url));
 if(!installed.length){host.innerHTML="";return;}
 const sections=[];
+window.addonMetaCache=window.addonMetaCache||{};
 for(const addon of installed.slice(0,8)){
 try{
 const manifestUrl=safeUrl(addon.manifest_url);
@@ -634,7 +635,7 @@ if(!catalog||!catalog.id||!catalog.type||!catalog.name)continue;
 if(Array.isArray(catalog.extra)&&catalog.extra.some(x=>x&&x.name==="search"&&x.isRequired))continue;
 const payload=await fetchAddonJson(addonResourceUrl(manifestUrl,"catalog",catalog.type,catalog.id));
 const metas=Array.isArray(payload.metas)?payload.metas:[];
-if(metas.length)catalogs.push({name:catalog.name,type:catalog.type,items:metas.slice(0,18),manifestUrl});
+if(metas.length){metas.slice(0,18).forEach(item=>{window.addonMetaCache[manifestUrl+"|"+catalog.type+"|"+String(item.id||"")]=item;});catalogs.push({name:catalog.name,type:catalog.type,items:metas.slice(0,18),manifestUrl});}
 }
 if(catalogs.length)sections.push({name:manifest.name||addon.name,catalogs});
 }catch(err){console.warn("Addon catalog unavailable:",addon.name,err);}
@@ -663,24 +664,33 @@ host.innerHTML='<p class="text-gray-500 text-sm">Community catalogs could not be
 async function showAddonDetails(encodedManifest,type,encodedId){
 const manifestUrl=decodeURIComponent(encodedManifest);
 const id=decodeURIComponent(encodedId);
-el("detailContent").innerHTML='<p class="text-gray-300">Loading addon metadata...</p>';
+const cached=window.addonMetaCache?.[manifestUrl+"|"+type+"|"+id]||{};
+el("detailContent").innerHTML='<p class="text-gray-300">Loading title details...</p>';
 el("detailModal").classList.remove("hidden");
+let m=cached;
 try{
+if(!m.description&&!m.releaseInfo&&!m.year&&!m.genres&&!m.imdbRating){
 const payload=await fetchAddonJson(addonResourceUrl(manifestUrl,"meta",type,id));
-const m=payload.meta||payload;
+m=payload.meta||payload;
+}
 const poster=safeUrl(m.poster)||"https://placehold.co/300x450/191922/ffffff?text=No+Poster";
-el("detailContent").innerHTML=`
-<div class="grid sm:grid-cols-3 gap-5">
-<img class="w-full rounded-lg" src="${escapeHTML(poster)}" alt="">
-<div class="sm:col-span-2">
-<h2 class="text-2xl font-bold">${escapeHTML(m.name||m.title||"Title details")}</h2>
-<p class="text-gray-400 mt-2">${escapeHTML(m.releaseInfo||m.year||"")} • ${escapeHTML(type)}</p>
-<p class="mt-4 text-gray-300">${escapeHTML(m.description||"No description available.")}</p>
-<p class="text-xs text-gray-500 mt-5">Catalog metadata provided by the selected addon. Playback is not provided by this integration.</p>
-</div></div>`;
+const genres=Array.isArray(m.genres)?m.genres.join(", "):(m.genres||"");
+const year=m.releaseInfo||m.year||"";
+const rating=m.imdbRating||m.rating||"";
+const runtime=m.runtime||"";
+const background=safeUrl(m.background);
+let html='<div class="grid sm:grid-cols-3 gap-5"><img class="w-full rounded-lg" src="'+escapeHTML(poster)+'" alt=""><div class="sm:col-span-2"><h2 class="text-2xl font-bold">'+escapeHTML(m.name||m.title||"Title details")+'</h2>';
+html+='<p class="text-gray-400 mt-2">'+escapeHTML(year)+' • '+escapeHTML(type)+'</p>';
+if(rating)html+='<p class="text-yellow-300 mt-2">Rating: '+escapeHTML(rating)+'</p>';
+if(runtime)html+='<p class="text-gray-400 mt-1">Runtime: '+escapeHTML(runtime)+'</p>';
+if(genres)html+='<p class="text-gray-400 mt-2">Genre: '+escapeHTML(genres)+'</p>';
+html+='<p class="mt-4 text-gray-300 whitespace-pre-line">'+escapeHTML(m.description||"No description available from this catalog.")+'</p>';
+if(background)html+='<img class="w-full rounded-lg mt-4 max-h-48 object-cover" src="'+escapeHTML(background)+'" alt="">';
+html+='<p class="text-xs text-gray-500 mt-5">Information supplied by the addon catalog. Playback is not provided by this integration.</p></div></div>';
+el("detailContent").innerHTML=html;
 }catch(err){
-el("detailContent").innerHTML='<p class="text-red-300">Could not load metadata. This addon may not support the standard meta endpoint or browser CORS.</p>';
-console.error(err);
+console.error("Addon metadata request failed:",err);
+el("detailContent").innerHTML='<div class="grid sm:grid-cols-3 gap-5"><img class="w-full rounded-lg" src="'+escapeHTML(safeUrl(cached.poster)||"https://placehold.co/300x450/191922/ffffff?text=No+Poster")+'" alt=""><div class="sm:col-span-2"><h2 class="text-2xl font-bold">'+escapeHTML(cached.name||cached.title||"Title details")+'</h2><p class="text-gray-400 mt-2">'+escapeHTML(cached.releaseInfo||cached.year||"")+' • '+escapeHTML(type)+'</p><p class="mt-4 text-gray-300">'+escapeHTML(cached.description||"Extra details are unavailable from this addon.")+'</p></div></div>';
 }
 }
 
