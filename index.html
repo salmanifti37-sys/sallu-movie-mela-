@@ -679,11 +679,15 @@ try{
 let payload=await fetchAddonJson(addonResourceUrl(catalog.manifestUrl,"catalog",catalog.type,catalog.id,"search="+encodeURIComponent(query)));
 let metas=Array.isArray(payload.metas)?payload.metas:[];
 if(!metas.length){
-const broadQuery=normalizeSearchText(query).split(" ").filter(Boolean)[0]||query;
-if(broadQuery.toLowerCase()!==query.toLowerCase()){
-payload=await fetchAddonJson(addonResourceUrl(catalog.manifestUrl,"catalog",catalog.type,catalog.id,"search="+encodeURIComponent(broadQuery)));
-metas=Array.isArray(payload.metas)?payload.metas:[];
+const terms=normalizeSearchText(query).split(" ").filter(Boolean);
+const fallbackResults=[];
+for(const term of terms){
+try{
+const fallback=await fetchAddonJson(addonResourceUrl(catalog.manifestUrl,"catalog",catalog.type,catalog.id,"search="+encodeURIComponent(term)));
+if(Array.isArray(fallback.metas))fallbackResults.push(...fallback.metas);
+}catch(fallbackError){console.warn("Addon fallback search unavailable:",catalog.name,term,fallbackError);}
 }
+metas=[...new Map(fallbackResults.map(item=>[String(item.id||item.name||item.title),item])).values()];
 }
 addonSearchResults[catalog.manifestUrl+"|"+catalog.type+"|"+catalog.id]=metas;
 }catch(err){console.warn("Addon search unavailable:",catalog.name,err);}
