@@ -600,7 +600,10 @@ ${a.manifest_url?`<a class="btn2 text-sm" target="_blank" rel="noopener noreferr
 function addonResourceUrl(manifestUrl,resource,type,id,extra){
 const u=new URL(manifestUrl);
 const query=u.search;
-let base=u.origin+u.pathname.replace(/manifest\\.json$/i,"").replace(/\\/$/,"");
+let pathOnly=u.pathname;
+if(pathOnly.toLowerCase().endsWith("manifest.json"))pathOnly=pathOnly.slice(0,-"manifest.json".length);
+let base=u.origin+pathOnly;
+if(base.endsWith("/"))base=base.slice(0,-1);
 let path="/"+resource+"/"+encodeURIComponent(type)+"/"+encodeURIComponent(id);
 if(extra)path+="/"+extra;
 return base+path+".json"+query;
