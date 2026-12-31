@@ -118,16 +118,23 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 </div>
 
 <div id="pluginModal" class="modal hidden">
-<div class="max-w-xl mx-auto bg-gray-900 p-5 rounded-xl mt-10">
-<div class="flex justify-between">
-<h2 class="text-xl font-bold">Plugin Repository</h2>
-<button onclick="closePlugins()">✕</button>
+<div class="max-w-2xl mx-auto bg-gray-900 p-5 rounded-xl my-5">
+<div class="flex justify-between items-center">
+<h2 class="text-xl font-bold">Addon Repository Hub</h2>
+<button class="btn2" onclick="closePlugins()">✕</button>
 </div>
-<p class="text-gray-400 text-sm mt-2">Repository manifest information viewer.</p>
-<input id="repoUrl" value="https://raw.githubusercontent.com/SA7ANI/cb-providers/main/manifest.json">
-<button class="btn w-full" onclick="loadRepository()">Load Repository</button>
-<div id="repoInfo" class="mt-4 text-sm"></div>
-<p class="text-xs text-gray-500 mt-4">This page only reads repository metadata. It does not execute third-party provider code.</p>
+<p class="text-gray-400 text-sm mt-2">Paste a GitHub repository URL or a direct manifest.json URL. The hub reads addon metadata and download links.</p>
+<input id="repoUrl" placeholder="https://github.com/owner/repository">
+<button class="btn w-full" onclick="loadRepository()">+ Add / Refresh Repository</button>
+<p id="repoMessage" class="text-sm text-gray-400 mt-2"></p>
+<div id="repoInfo" class="mt-4 text-sm space-y-2"></div>
+<hr class="border-gray-700 my-5">
+<div class="flex items-center justify-between">
+<h3 class="font-bold">Saved Addons</h3>
+<button class="btn2 text-sm" onclick="loadInstalledAddons()">Refresh</button>
+</div>
+<div id="installedAddons" class="mt-3 space-y-2"><p class="text-gray-400">Loading...</p></div>
+<p class="text-xs text-gray-500 mt-4">Safety: this hub stores addon details and links only. It does not run or inject third-party JavaScript into your website.</p>
 </div>
 </div>
 
@@ -445,31 +452,142 @@ await loadMovies();
 await loadAdminMovies();
 }
 
-function showPlugins(){el("pluginModal").classList.remove("hidden");}
+function showPlugins(){
+if(!currentUser){alert("Admin login required.");return;}
+el("pluginModal").classList.remove("hidden");
+loadInstalledAddons();
+}
 function closePlugins(){el("pluginModal").classList.add("hidden");}
 
+function repositoryCandidates(input){
+const clean=safeUrl(input);
+if(!clean)return [];
+try{
+const u=new URL(clean);
+if(u.hostname==="github.com"){
+const parts=u.pathname.split("/").filter(Boolean);
+if(parts.length>=2){
+const owner=parts[0], repo=parts[1].replace(/\.git$/,"");
+if(parts[2]==="blob"&&parts.length>=5){
+return ["https://raw.githubusercontent.com/"+owner+"/"+repo+"/"+parts[3]+"/"+parts.slice(4).join("/")];
+}
+return [
+"https://raw.githubusercontent.com/"+owner+"/"+repo+"/main/manifest.json",
+"https://raw.githubusercontent.com/"+owner+"/"+repo+"/master/manifest.json"
+];
+}
+}
+return [clean];
+}catch{return [];}
+}
+
+function normalizeAddonList(manifest){
+let list=[];
+for(const key of ["addons","plugins","providers","items","extensions"]){
+if(Array.isArray(manifest?.[key])){list=manifest[key];break;}
+}
+if(!list.length && manifest && (manifest.id||manifest.name||manifest.title))list=[manifest];
+return list.filter(x=>x&&typeof x==="object").map((x,i)=>({
+id:String(x.id||x.provider_id||x.slug||x.name||("addon-"+i)),
+name:String(x.name||x.title||x.id||"Unnamed addon"),
+version:String(x.version||""),
+description:String(x.description||x.summary||""),
+download_url:safeUrl(x.download_url||x.downloadUrl||x.archive||x.zip||""),
+manifest_url:safeUrl(x.manifest_url||x.manifestUrl||x.url||"")
+}));
+}
+
+function repoIdentifier(url){
+return url.toLowerCase().replace(/^https?:\/\//,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70);
+}
+
 async function loadRepository(){
-const url=safeUrl(el("repoUrl").value);
-if(!url){
-el("repoInfo").textContent="Enter a valid HTTPS manifest URL.";
+if(!currentUser||!(await isAdmin(currentUser))){el("repoMessage").textContent="Admin login required.";return;}
+const input=el("repoUrl").value.trim();
+const candidates=repositoryCandidates(input);
+if(!candidates.length){el("repoMessage").textContent="Enter a valid HTTPS GitHub repository or manifest URL.";return;}
+el("repoMessage").textContent="Checking repository manifest...";
+el("repoInfo").innerHTML="";
+let manifest=null, manifestUrl="", lastError="";
+for(const url of candidates){
+try{
+const response=await fetch(url,{headers:{Accept:"application/json"}});
+if(!response.ok)throw new Error("HTTP "+response.status);
+manifest=await response.json();
+manifestUrl=url;
+break;
+}catch(error){lastError=error.message;}
+}
+if(!manifest){el("repoMessage").textContent="Could not read manifest. Check that manifest.json exists and is publicly accessible. "+lastError;return;}
+const addons=normalizeAddonList(manifest);
+if(!addons.length){el("repoMessage").textContent="Manifest loaded, but no addons/plugins/providers array was found.";return;}
+const repoName=String(manifest.name||manifest.title||input);
+const repoKey=repoIdentifier(manifest.id||repoName||manifestUrl);
+const rows=addons.map(a=>({
+provider_id:(repoKey+"-"+repoIdentifier(a.id)).slice(0,180),
+name:a.name,
+version:a.version,
+description:a.description,
+download_url:a.download_url,
+manifest_url:a.manifest_url||manifestUrl,
+repository_name:repoName,
+repository_url:input,
+enabled:false,
+updated_at:new Date().toISOString()
+}));
+el("repoMessage").textContent="Found "+rows.length+" addon(s). Saving metadata...";
+const {error}=await db.from("plugin_settings").upsert(rows,{onConflict:"provider_id",ignoreDuplicates:true});
+if(error){
+el("repoMessage").textContent="Manifest found, but saving failed: "+error.message;
 return;
 }
-el("repoInfo").textContent="Loading repository...";
-try{
-const response=await fetch(url);
-if(!response.ok)throw new Error("HTTP "+response.status);
-const manifest=await response.json();
+el("repoMessage").textContent="Repository loaded. "+rows.length+" addon(s) saved.";
 el("repoInfo").innerHTML=`
 <div class="bg-gray-800 p-4 rounded-lg">
-<h3 class="text-lg font-bold">${escapeHTML(manifest.name||"Repository")}</h3>
-<p class="mt-2">${escapeHTML(manifest.description||"No description")}</p>
-<p class="mt-2 text-gray-400">Version: ${escapeHTML(manifest.version||"Unknown")}</p>
-<p class="mt-2 text-gray-400">ID: ${escapeHTML(manifest.id||"Not provided")}</p>
-<p class="mt-3 text-green-400">Manifest loaded successfully.</p>
-</div>`;
-}catch(error){
-el("repoInfo").textContent="Could not load manifest: "+error.message;
+<h3 class="text-lg font-bold">${escapeHTML(repoName)}</h3>
+<p class="text-gray-300 mt-1">${escapeHTML(manifest.description||"No repository description")}</p>
+<p class="text-gray-400 text-xs mt-2">Manifest: ${escapeHTML(manifestUrl)}</p>
+<p class="text-green-400 mt-2">Found ${rows.length} addon(s).</p>
+</div>
+`+rows.map(a=>`
+<div class="bg-gray-800 p-3 rounded-lg">
+<p class="font-bold">${escapeHTML(a.name)}</p>
+<p class="text-gray-400 text-xs">Version: ${escapeHTML(a.version||"Not specified")}</p>
+<p class="text-sm mt-1">${escapeHTML(a.description||"No description")}</p>
+${a.download_url?`<a class="text-red-300 underline text-sm" target="_blank" rel="noopener noreferrer" href="${escapeHTML(a.download_url)}">Addon download/source link</a>`:"<p class='text-gray-500 text-xs mt-1'>No direct download URL in manifest.</p>"}
+</div>`).join("");
+await loadInstalledAddons();
 }
+
+async function loadInstalledAddons(){
+if(!currentUser||!(await isAdmin(currentUser))){el("installedAddons").innerHTML='<p class="text-red-400">Admin login required.</p>';return;}
+el("installedAddons").innerHTML='<p class="text-gray-400">Loading saved addons...</p>';
+const {data,error}=await db.from("plugin_settings").select("provider_id,name,version,description,download_url,manifest_url,repository_name,repository_url,enabled,updated_at").order("name");
+if(error){el("installedAddons").innerHTML='<p class="text-red-400">Could not load addons: '+escapeHTML(error.message)+'</p>';return;}
+if(!data?.length){el("installedAddons").innerHTML='<p class="text-gray-400">No addons saved yet. Add a repository above.</p>';return;}
+el("installedAddons").innerHTML=data.map(a=>`
+<div class="bg-gray-800 p-3 rounded-lg">
+<div class="flex justify-between gap-3 items-start">
+<div class="min-w-0">
+<p class="font-bold">${escapeHTML(a.name)}</p>
+<p class="text-gray-400 text-xs">${escapeHTML(a.repository_name||a.repository_url||"Repository")} • v${escapeHTML(a.version||"?")}</p>
+<p class="text-sm mt-1">${escapeHTML(a.description||"No description")}</p>
+</div>
+<span class="text-xs ${a.enabled?"text-green-400":"text-yellow-300"}">${a.enabled?"Enabled":"Disabled"}</span>
+</div>
+<div class="flex flex-wrap gap-2 mt-3">
+<button class="btn2 text-sm" onclick="toggleAddon('${escapeHTML(a.provider_id)}',${!a.enabled})">${a.enabled?"Disable":"Enable"}</button>
+${a.download_url?`<a class="btn2 text-sm" target="_blank" rel="noopener noreferrer" href="${escapeHTML(a.download_url)}">Open addon link</a>`:""}
+${a.manifest_url?`<a class="btn2 text-sm" target="_blank" rel="noopener noreferrer" href="${escapeHTML(a.manifest_url)}">Manifest</a>`:""}
+</div>
+</div>`).join("");
+}
+
+async function toggleAddon(id,enabled){
+if(!currentUser||!(await isAdmin(currentUser)))return;
+const {error}=await db.from("plugin_settings").update({enabled,updated_at:new Date().toISOString()}).eq("provider_id",id);
+if(error){alert("Could not update addon: "+error.message);return;}
+await loadInstalledAddons();
 }
 
 db.auth.onAuthStateChange((_event,session)=>{
