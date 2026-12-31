@@ -109,6 +109,8 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 <input id="watchUrl" placeholder="Watch URL">
 <input id="downloadUrl" placeholder="Download URL">
 <input id="trailerUrl" placeholder="YouTube Trailer URL">
+<label class="block text-sm text-gray-300 mt-3" for="movieStatus">Publishing status</label>
+<select id="movieStatus"><option value="pending">Pending approval</option><option value="approved">Approved / Publish</option><option value="rejected">Rejected</option></select>
 <button class="btn w-full mt-4" onclick="saveMovie()">SAVE TITLE</button>
 <button class="btn2 w-full mt-2" onclick="closeForm()">Cancel</button>
 <p id="saveMessage" class="text-sm mt-3"></p>
@@ -137,6 +139,7 @@ const SUPABASE_KEY = "sb_publishable_Xpu9kwQTdZyJL0CRIJCPzQ_ycERNb6A";
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let movies = [];
+let adminMovies = [];
 let currentUser = null;
 let activeCategory = "All";
 let editingId = null;
@@ -164,7 +167,7 @@ renderMovies();
 
 async function loadMovies(){
 el("movieGrid").innerHTML='<p class="text-gray-400">Loading...</p>';
-const {data,error}=await db.from("movies").select("*").order("created_at",{ascending:false});
+const {data,error}=await db.from("movies").select("*").eq("status","approved").order("created_at",{ascending:false});
 
 if(error){
 el("movieGrid").innerHTML='<p class="text-red-400">Could not load movies. Check Supabase settings.</p>';
@@ -173,6 +176,14 @@ return;
 }
 movies=data||[];
 renderMovies();
+}
+
+async function loadAdminMovies(){
+if(!currentUser)return;
+const {data,error}=await db.from("movies").select("*").order("created_at",{ascending:false});
+if(error){console.error("Admin movie load failed:",error);return;}
+adminMovies=data||[];
+renderAdminList();
 }
 
 function renderMovies(){
@@ -263,20 +274,22 @@ await db.auth.signOut();
 }
 }
 
-function openAdmin(){
+async function openAdmin(){
 el("adminModal").classList.remove("hidden");
-renderAdminList();
+await loadAdminMovies();
 }
 function closeAdmin(){el("adminModal").classList.add("hidden");}
 
 function renderAdminList(){
-el("adminList").innerHTML=movies.map(m=>`
+el("adminList").innerHTML=adminMovies.map(m=>`
 <div class="bg-gray-800 p-3 rounded-lg flex justify-between gap-3 items-center">
 <div class="min-w-0">
 <p class="font-bold truncate">${escapeHTML(m.title)}</p>
-<p class="text-gray-400 text-xs">${escapeHTML(m.category||"")}</p>
+<p class="text-gray-400 text-xs">${escapeHTML(m.category||"")} • <span class="${m.status==="approved"?"text-green-400":m.status==="rejected"?"text-red-400":"text-yellow-300"}">${escapeHTML(m.status||"pending")}</span></p>
 </div>
-<div class="flex gap-2">
+<div class="flex flex-wrap gap-2">
+${m.status!=="approved"?`<button class="btn text-sm" onclick="setMovieStatus('${m.id}','approved')">Approve</button>`:""}
+${m.status!=="rejected"?`<button class="btn2 text-sm" onclick="setMovieStatus('${m.id}','rejected')">Reject</button>`:""}
 <button class="btn2 text-sm" onclick="editMovie('${m.id}')">Edit</button>
 <button class="btn text-sm" onclick="deleteMovie('${m.id}')">Delete</button>
 </div>
@@ -293,6 +306,7 @@ function newMovie(){
 editingId=null;
 ["title","releaseYear","language","genre","posterUrl","description","watchUrl","downloadUrl","trailerUrl","tmdbQuery"].forEach(id=>el(id).value="");
 el("category").value="Movie";
+el("movieStatus").value="pending";
 el("tmdbResults").innerHTML="";
 el("tmdbMessage").textContent="";
 el("saveMessage").textContent="";
@@ -315,6 +329,7 @@ el("description").value=m.description||"";
 el("watchUrl").value=m.watch_url||"";
 el("downloadUrl").value=m.download_url||"";
 el("trailerUrl").value=m.trailer_url||"";
+el("movieStatus").value=m.status||"pending";
 el("tmdbResults").innerHTML="";
 el("formModal").classList.remove("hidden");
 }
@@ -389,7 +404,8 @@ poster_url:safeUrl(el("posterUrl").value),
 description:el("description").value.trim(),
 watch_url:safeUrl(el("watchUrl").value),
 download_url:safeUrl(el("downloadUrl").value),
-trailer_url:safeUrl(el("trailerUrl").value)
+trailer_url:safeUrl(el("trailerUrl").value),
+status:el("movieStatus").value
 };
 
 el("saveMessage").textContent="Saving...";
@@ -407,7 +423,7 @@ return;
 }
 el("saveMessage").textContent="Saved successfully!";
 await loadMovies();
-renderAdminList();
+await loadAdminMovies();
 setTimeout(closeForm,700);
 }
 
@@ -417,7 +433,16 @@ if(!confirm("Delete this title?"))return;
 const {error}=await db.from("movies").delete().eq("id",id);
 if(error){alert(error.message);return;}
 await loadMovies();
-renderAdminList();
+await loadAdminMovies();
+}
+
+async function setMovieStatus(id,status){
+if(!currentUser||!(await isAdmin(currentUser)))return;
+if(!["pending","approved","rejected"].includes(status))return;
+const {error}=await db.from("movies").update({status}).eq("id",id);
+if(error){alert("Could not update status: "+error.message);return;}
+await loadMovies();
+await loadAdminMovies();
 }
 
 function showPlugins(){el("pluginModal").classList.remove("hidden");}
