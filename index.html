@@ -29,7 +29,7 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 <section class="p-6 text-center">
 <h2 class="text-3xl md:text-5xl font-black">Unlimited <span class="red">Entertainment</span></h2>
 <p class="text-gray-400 mt-3">Movies • Web Series • Anime • Drama</p>
-<input id="search" placeholder="Search movies, series, anime..." oninput="renderMovies()" class="max-w-xl mt-6">
+<input id="search" placeholder="Search movies, series, anime..." oninput="renderMovies();renderAddonCatalogs()" class="max-w-xl mt-6">
 <div class="flex flex-wrap justify-center gap-2 mt-3">
 <button class="btn2" onclick="setCategory('All')">All</button>
 <button class="btn2" onclick="setCategory('Movie')">Movies</button>
@@ -149,6 +149,7 @@ const SUPABASE_KEY = "sb_publishable_Xpu9kwQTdZyJL0CRIJCPzQ_ycERNb6A";
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let movies = [];
+let addonCatalogSections = [];
 let adminMovies = [];
 let currentUser = null;
 let activeCategory = "All";
@@ -173,6 +174,7 @@ return String(value ?? "").replace(/[&<>"']/g,c=>({
 function setCategory(category){
 activeCategory = category;
 renderMovies();
+renderAddonCatalogs();
 }
 
 async function loadMovies(){
@@ -613,6 +615,43 @@ const response=await fetch(url,{method:"GET",headers:{Accept:"application/json"}
 if(!response.ok)throw new Error("HTTP "+response.status);
 return await response.json();
 }
+function renderAddonCatalogs(){
+const host=el("addonCatalogs");
+if(!host)return;
+const q=(el("search")?.value||"").toLowerCase().trim();
+const matchesCategory=(item,catalog)=>{
+const type=String(catalog.type||"").toLowerCase();
+const genres=Array.isArray(item.genres)?item.genres.join(" ").toLowerCase():String(item.genres||"").toLowerCase();
+const text=[item.name,item.title,item.description,item.releaseInfo,item.year,genres,catalog.name].join(" ").toLowerCase();
+if(activeCategory==="All")return true;
+if(activeCategory==="Movie")return type==="movie";
+if(activeCategory==="Web Series")return type==="series";
+if(activeCategory==="Anime")return type==="anime"||genres.includes("anime")||catalog.name.toLowerCase().includes("anime");
+if(activeCategory==="Drama")return genres.includes("drama")||catalog.name.toLowerCase().includes("drama");
+return true;
+};
+const sections=addonCatalogSections.map(section=>({...section,catalogs:section.catalogs.map(c=>({...c,items:c.items.filter(item=>matchesCategory(item,c)&&[item.name,item.title,item.description,item.releaseInfo,item.year,Array.isArray(item.genres)?item.genres.join(" "):item.genres].join(" ").toLowerCase().includes(q))})).filter(c=>c.items.length)})).filter(section=>section.catalogs.length);
+if(!sections.length){
+host.innerHTML=addonCatalogSections.length?'<p class="text-gray-500 text-sm">No matching addon titles found.</p>':"";
+return;
+}
+host.innerHTML=sections.map(section=>`
+<div class="space-y-4">
+<h2 class="text-xl font-bold red">${escapeHTML(section.name)}</h2>
+${section.catalogs.map(c=>`
+<div>
+<h3 class="font-bold mb-3">${escapeHTML(c.name)}</h3>
+<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+${c.items.map(item=>`
+<article class="card cursor-pointer" onclick="showAddonDetails('${encodeURIComponent(c.manifestUrl)}','${escapeHTML(c.type)}','${encodeURIComponent(item.id||"")}')">
+<img class="poster" loading="lazy" src="${escapeHTML(safeUrl(item.poster)||"https://placehold.co/300x450/191922/ffffff?text=No+Poster")}" alt="${escapeHTML(item.name||item.title||"Catalog item")}" onerror="this.src='https://placehold.co/300x450/191922/ffffff?text=No+Poster'">
+<div class="p-3"><h4 class="font-bold truncate">${escapeHTML(item.name||item.title||"Untitled")}</h4><p class="text-gray-400 text-xs mt-1">${escapeHTML(item.releaseInfo||item.year||"")}</p></div>
+</article>`).join("")}
+</div>
+</div>`).join("")}
+</div>`).join("");
+}
+
 async function loadAddonCatalogs(){
 const host=el("addonCatalogs");
 if(!host)return;
@@ -641,21 +680,8 @@ if(catalogs.length)sections.push({name:manifest.name||addon.name,catalogs});
 }catch(err){console.warn("Addon catalog unavailable:",addon.name,err);}
 }
 if(!sections.length){host.innerHTML='<p class="text-gray-500 text-sm">No compatible catalogs could be loaded. The addon server may not support browser CORS or the standard catalog protocol.</p>';return;}
-host.innerHTML=sections.map(section=>`
-<div class="space-y-4">
-<h2 class="text-xl font-bold red">${escapeHTML(section.name)}</h2>
-${section.catalogs.map(c=>`
-<div>
-<h3 class="font-bold mb-3">${escapeHTML(c.name)}</h3>
-<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-${c.items.map(item=>`
-<article class="card cursor-pointer" onclick="showAddonDetails('${encodeURIComponent(c.manifestUrl)}','${escapeHTML(c.type)}','${encodeURIComponent(item.id||"")}')">
-<img class="poster" loading="lazy" src="${escapeHTML(safeUrl(item.poster)||"https://placehold.co/300x450/191922/ffffff?text=No+Poster")}" alt="${escapeHTML(item.name||item.title||"Catalog item")}" onerror="this.src='https://placehold.co/300x450/191922/ffffff?text=No+Poster'">
-<div class="p-3"><h4 class="font-bold truncate">${escapeHTML(item.name||item.title||"Untitled")}</h4><p class="text-gray-400 text-xs mt-1">${escapeHTML(item.releaseInfo||item.year||"")}</p></div>
-</article>`).join("")}
-</div>
-</div>`).join("")}
-</div>`).join("");
+addonCatalogSections=sections;
+renderAddonCatalogs()
 }catch(err){
 console.error("Addon catalogs failed:",err);
 host.innerHTML='<p class="text-gray-500 text-sm">Community catalogs could not be loaded.</p>';
