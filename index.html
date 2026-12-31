@@ -146,6 +146,18 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 </div>
 </div>
 
+<div id="sourceManagerModal" class="modal hidden"><div class="max-w-2xl mx-auto bg-gray-900 p-5 rounded-xl my-5">
+<div class="flex justify-between items-center"><h2 class="text-xl font-bold red">Authorized Sources</h2><button class="btn2" onclick="closeSourceManager()">✕</button></div>
+<p id="sourceMovieTitle" class="text-gray-300 text-sm mt-2"></p>
+<input id="sourceLabel" placeholder="Source name (e.g. Official YouTube channel)">
+<input id="sourceUrl" placeholder="HTTPS URL to official / licensed playback page">
+<select id="sourceType"><option value="official">Official provider</option><option value="licensed">Licensed provider</option><option value="public_domain">Public domain</option><option value="owned">My own content</option><option value="other">Other (permission confirmed)</option></select>
+<input id="sourceNote" placeholder="Access note (e.g. Free / Subscription / Region info)">
+<label class="flex items-start gap-2 text-sm text-gray-300 my-3"><input id="sourceRights" type="checkbox" style="width:auto;margin-top:3px"><span>I confirm I have permission to share this link and it points to an authorized source.</span></label>
+<button class="btn w-full" onclick="addMovieSource()">+ Add authorized source</button><p id="sourceManagerMessage" class="text-sm text-gray-400 mt-2"></p>
+<hr class="border-gray-700 my-5"><h3 class="font-bold">Sources for this title</h3><div id="adminMovieSources" class="space-y-2 mt-3"></div>
+</div></div>
+
 <script>
 // SUPABASE CONFIGURATION
 const SUPABASE_URL = "https://qpuwijmxxxiofedbgrih.supabase.co";
@@ -326,10 +338,61 @@ ${m.watch_url?`<a class="btn" target="_blank" rel="noopener" href="${escapeHTML(
 ${m.download_url?`<a class="btn2" target="_blank" rel="noopener" href="${escapeHTML(m.download_url)}">DOWNLOAD</a>`:""}
 ${m.trailer_url?`<a class="btn2" target="_blank" rel="noopener" href="${escapeHTML(m.trailer_url)}">TRAILER</a>`:""}
 </div>
+<div class="mt-6"><h3 class="font-bold text-lg">Available authorized sources</h3><div id="publicMovieSources" class="space-y-2 mt-3"><p class="text-gray-500 text-sm">Loading sources...</p></div></div>
+</div>
 </div>
 </div>`;
 el("detailModal").classList.remove("hidden");
+loadPublicMovieSources(m.id);
 }
+
+async function loadPublicMovieSources(movieId){
+const host=el("publicMovieSources");if(!host)return;
+const r=await db.from("movie_sources").select("id,label,url,source_type,access_note").eq("movie_id",movieId).eq("is_active",true).eq("rights_confirmed",true).order("display_order").order("id");
+if(r.error){host.innerHTML='<p class="text-gray-500 text-sm">Sources are temporarily unavailable.</p>';return;}
+if(!r.data||!r.data.length){host.innerHTML='<p class="text-gray-500 text-sm">No authorized playback sources have been added yet.</p>';return;}
+host.innerHTML=r.data.map(function(x){return '<div class="bg-gray-800 p-3 rounded-lg flex justify-between gap-3 items-center"><div><b>'+escapeHTML(x.label)+'</b><p class="text-xs text-gray-400">'+escapeHTML(x.source_type.replace("_"," "))+(x.access_note?' • '+escapeHTML(x.access_note):'')+'</p></div><a class="btn text-sm" href="'+escapeHTML(x.url)+'" target="_blank" rel="noopener noreferrer">OPEN</a></div>';}).join("");
+}
+let sourceManagerMovieId=null;
+async function openSourceManager(id){
+if(!currentUser||!(await isAdmin(currentUser))){alert("Admin login required.");return;}
+sourceManagerMovieId=Number(id);
+const movie=adminMovies.find(function(x){return Number(x.id)===sourceManagerMovieId;})||movies.find(function(x){return Number(x.id)===sourceManagerMovieId;});
+el("sourceMovieTitle").textContent=movie?"Title: "+movie.title:"Movie ID: "+id;
+["sourceLabel","sourceUrl","sourceNote"].forEach(function(k){el(k).value="";});
+el("sourceType").value="official";el("sourceRights").checked=false;el("sourceManagerMessage").textContent="";
+el("sourceManagerModal").classList.remove("hidden");await loadAdminMovieSources();
+}
+function closeSourceManager(){el("sourceManagerModal").classList.add("hidden");sourceManagerMovieId=null;}
+async function loadAdminMovieSources(){
+if(!sourceManagerMovieId)return;
+const host=el("adminMovieSources");host.innerHTML='<p class="text-gray-400">Loading...</p>';
+const r=await db.from("movie_sources").select("*").eq("movie_id",sourceManagerMovieId).order("display_order").order("id");
+if(r.error){host.innerHTML='<p class="text-red-300">'+escapeHTML(r.error.message)+'</p>';return;}
+if(!r.data||!r.data.length){host.innerHTML='<p class="text-gray-500">No sources added yet.</p>';return;}
+host.innerHTML=r.data.map(function(x){return '<div class="bg-gray-800 p-3 rounded-lg flex justify-between gap-2"><div><b>'+escapeHTML(x.label)+'</b><p class="text-xs text-gray-400 break-all">'+escapeHTML(x.url)+'</p><p class="text-xs '+(x.rights_confirmed?'text-green-300':'text-yellow-300')+'">'+(x.rights_confirmed?'Permission confirmed':'Not public')+' • '+(x.is_active?'Active':'Inactive')+'</p></div><div class="flex flex-col gap-2"><button class="btn2 text-xs" onclick="toggleMovieSource('+x.id+','+(!x.is_active)+')">'+(x.is_active?'Disable':'Enable')+'</button><button class="btn text-xs" onclick="deleteMovieSource('+x.id+')">Delete</button></div></div>';}).join("");
+}
+async function addMovieSource(){
+if(!sourceManagerMovieId||!currentUser||!(await isAdmin(currentUser)))return;
+const label=el("sourceLabel").value.trim(),url=safeUrl(el("sourceUrl").value);
+if(!label||!url){el("sourceManagerMessage").textContent="Name and valid HTTPS URL required.";return;}
+if(!el("sourceRights").checked){el("sourceManagerMessage").textContent="Confirm you have permission to share this source.";return;}
+el("sourceManagerMessage").textContent="Saving...";
+const r=await db.from("movie_sources").insert({movie_id:sourceManagerMovieId,label:label,url:url,source_type:el("sourceType").value,access_note:el("sourceNote").value.trim(),rights_confirmed:true,is_active:true});
+if(r.error){el("sourceManagerMessage").textContent="Save failed: "+r.error.message;return;}
+el("sourceManagerMessage").textContent="Source added.";
+["sourceLabel","sourceUrl","sourceNote"].forEach(function(k){el(k).value="";});el("sourceRights").checked=false;await loadAdminMovieSources();
+}
+async function toggleMovieSource(id,on){
+if(!currentUser||!(await isAdmin(currentUser)))return;
+const r=await db.from("movie_sources").update({is_active:on}).eq("id",id);if(r.error){alert(r.error.message);return;}await loadAdminMovieSources();
+}
+async function deleteMovieSource(id){
+if(!currentUser||!(await isAdmin(currentUser)))return;
+if(!confirm("Delete this source?"))return;
+const r=await db.from("movie_sources").delete().eq("id",id);if(r.error){alert(r.error.message);return;}await loadAdminMovieSources();
+}
+
 function closeDetails(){el("detailModal").classList.add("hidden");}
 
 function openLogin(){el("loginModal").classList.remove("hidden");}
@@ -389,6 +452,7 @@ el("adminList").innerHTML=adminMovies.map(m=>`
 ${m.status!=="approved"?`<button class="btn text-sm" onclick="setMovieStatus('${m.id}','approved')">Approve</button>`:""}
 ${m.status!=="rejected"?`<button class="btn2 text-sm" onclick="setMovieStatus('${m.id}','rejected')">Reject</button>`:""}
 <button class="btn2 text-sm" onclick="editMovie('${m.id}')">Edit</button>
+<button class="btn2 text-sm" onclick="openSourceManager('${m.id}')">Sources</button>
 <button class="btn text-sm" onclick="deleteMovie('${m.id}')">Delete</button>
 </div>
 </div>`).join("")||'<p class="text-gray-400">No titles yet.</p>';
