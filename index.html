@@ -679,7 +679,7 @@ if(metas.length){metas.slice(0,18).forEach(item=>{window.addonMetaCache[manifest
 if(catalogs.length)sections.push({name:manifest.name||addon.name,catalogs});
 }catch(err){console.warn("Addon catalog unavailable:",addon.name,err);}
 }
-if(!sections.length){host.innerHTML='<p class="text-gray-500 text-sm">No compatible catalogs could be loaded. The addon server may not support browser CORS or the standard catalog protocol.</p>';return;}
+if(!sections.length){addonCatalogSections=[];host.innerHTML='<p class="text-gray-500 text-sm">No compatible catalogs could be loaded. The addon server may not support browser CORS or the standard catalog protocol.</p>';return;}
 addonCatalogSections=sections;
 renderAddonCatalogs()
 }catch(err){
