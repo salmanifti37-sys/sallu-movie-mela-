@@ -29,7 +29,7 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 <section class="p-6 text-center">
 <h2 class="text-3xl md:text-5xl font-black">Unlimited <span class="red">Entertainment</span></h2>
 <p class="text-gray-400 mt-3">Movies • Web Series • Anime • Drama</p>
-<input id="search" placeholder="Search movies, series, anime..." oninput="renderMovies();handleAddonSearch()" class="max-w-xl mt-6">
+<input id="search" placeholder="Search movies, series, anime..." oninput="renderMovies();handleAddonSearch();handleTMDBPublicSearch()" class="max-w-xl mt-6">
 <div class="flex flex-wrap justify-center gap-2 mt-3">
 <button class="btn2" onclick="setCategory('All')">All</button>
 <button class="btn2" onclick="setCategory('Movie')">Movies</button>
@@ -44,6 +44,7 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 <div id="movieGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
 <p class="text-gray-400">Loading...</p>
 </div>
+<div id="tmdbPublicSection" class="mt-6 hidden"><h2 class="text-lg font-bold mb-3">More results from TMDB</h2><div id="tmdbPublicResults" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4"></div><p id="tmdbPublicMessage" class="text-gray-500 text-xs mt-2"></p></div>
 <section id="addonCatalogSection" class="mt-10 space-y-8">
 <div id="addonCatalogs"><p class="text-gray-500 text-sm">Loading community catalogs...</p></div>
 </section>
@@ -152,6 +153,10 @@ let movies = [];
 let addonCatalogSections = [];
 let addonSearchResults = {};
 let addonSearchTimer = null;
+let tmdbPublicSearchTimer = null;
+let tmdbPublicResults = [];
+let tmdbPublicRequestId = 0;
+let tmdbPublicLastQuery = "";
 let adminMovies = [];
 let currentUser = null;
 let activeCategory = "All";
@@ -177,6 +182,7 @@ function setCategory(category){
 activeCategory = category;
 renderMovies();
 renderAddonCatalogs();
+renderTMDBPublicResults();
 }
 
 async function loadMovies(){
@@ -223,6 +229,78 @@ onerror="this.src='https://placehold.co/300x450/191922/ffffff?text=No+Poster'">
 <p class="text-gray-400 text-xs mt-1">${escapeHTML(m.release_year||"")} • ${escapeHTML(m.category||"")}</p>
 </div>
 </article>`).join("");
+}
+
+function renderTMDBPublicResults(){
+const section=el("tmdbPublicSection");
+const host=el("tmdbPublicResults");
+const query=(el("search")?.value||"").trim();
+if(!section||!host)return;
+if(query.length<2){section.classList.add("hidden");host.innerHTML="";return;}
+const results=tmdbPublicResults.filter(item=>{
+const categoryOK=activeCategory==="All"||(activeCategory==="Movie"&&item.media_type==="movie")||(activeCategory==="Web Series"&&item.media_type==="tv")||(activeCategory==="Anime"&&/anime/i.test(item.title+" "+item.overview))||(activeCategory==="Drama"&&/drama/i.test(item.title+" "+item.overview));
+return categoryOK;
+});
+section.classList.remove("hidden");
+if(!results.length){host.innerHTML="";return;}
+host.innerHTML=results.map((item,index)=>`
+<article class="card cursor-pointer" onclick="showTMDBPublicDetails(${index})">
+<img class="poster" loading="lazy" src="${item.poster_path?"https://image.tmdb.org/t/p/w342"+item.poster_path:"https://placehold.co/300x450/191922/ffffff?text=No+Poster"}" alt="${escapeHTML(item.title)}" onerror="this.src='https://placehold.co/300x450/191922/ffffff?text=No+Poster'">
+<div class="p-3"><h3 class="font-bold truncate">${escapeHTML(item.title)}</h3><p class="text-gray-400 text-xs mt-1">${escapeHTML((item.release_date||"").slice(0,4))} • ${item.media_type==="tv"?"TV Series":"Movie"} • TMDB</p></div>
+</article>`).join("");
+}
+async function handleTMDBPublicSearch(){
+clearTimeout(tmdbPublicSearchTimer);
+const query=(el("search")?.value||"").trim();
+if(query.length<2){
+tmdbPublicRequestId++;
+tmdbPublicResults=[];
+tmdbPublicLastQuery="";
+renderTMDBPublicResults();
+return;
+}
+if(query===tmdbPublicLastQuery)return;
+const requestId=++tmdbPublicRequestId;
+el("tmdbPublicSection").classList.remove("hidden");
+el("tmdbPublicResults").innerHTML="";
+el("tmdbPublicMessage").textContent="Searching TMDB...";
+tmdbPublicSearchTimer=setTimeout(async()=>{
+try{
+const {data,error}=await db.functions.invoke("tmdb-public-search",{body:{query}});
+if(requestId!==tmdbPublicRequestId)return;
+if(error)throw error;
+tmdbPublicResults=Array.isArray(data?.results)?data.results:[];
+tmdbPublicLastQuery=query;
+el("tmdbPublicMessage").textContent=tmdbPublicResults.length?"":"No matching TMDB titles found.";
+renderTMDBPublicResults();
+}catch(error){
+if(requestId!==tmdbPublicRequestId)return;
+tmdbPublicResults=[];
+el("tmdbPublicMessage").textContent="TMDB search is temporarily unavailable.";
+console.warn("Public TMDB search failed:",error);
+renderTMDBPublicResults();
+}
+},500);
+}
+function showTMDBPublicDetails(index){
+const queryResults=tmdbPublicResults.filter(item=>{
+const q=(el("search")?.value||"").trim();
+return q.length>=2;
+});
+const item=queryResults[index];
+if(!item)return;
+el("detailContent").innerHTML=`
+<div class="grid sm:grid-cols-3 gap-5">
+<img class="w-full rounded-lg" src="${item.poster_path?"https://image.tmdb.org/t/p/w500"+item.poster_path:"https://placehold.co/300x450/191922/ffffff?text=No+Poster"}" alt="${escapeHTML(item.title)}">
+<div class="sm:col-span-2">
+<h2 class="text-2xl font-bold">${escapeHTML(item.title)}</h2>
+<p class="text-gray-400 mt-2">${escapeHTML((item.release_date||"").slice(0,4))} • ${item.media_type==="tv"?"TV Series":"Movie"} • TMDB</p>
+<p class="text-sm text-gray-400 mt-2">Rating: ${Number(item.vote_average||0).toFixed(1)}/10</p>
+<p class="mt-4 text-gray-300">${escapeHTML(item.overview||"No description available.")}</p>
+<p class="text-xs text-gray-500 mt-5">This is a TMDB discovery result, not a title already available in your site's collection.</p>
+</div>
+</div>`;
+el("detailModal").classList.remove("hidden");
 }
 
 function showDetails(id){
