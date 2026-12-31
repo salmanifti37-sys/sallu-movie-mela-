@@ -322,6 +322,7 @@ showTMDBPublicDetails(index);
 async function handleTMDBPublicSearch(){
 clearTimeout(tmdbPublicSearchTimer);
 const query=(el("search")?.value||"").trim();
+renderTMDBBrowseResults();
 if(query.length<2){
 tmdbPublicRequestId++;
 tmdbPublicResults=[];
