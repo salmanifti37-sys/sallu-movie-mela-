@@ -54,7 +54,7 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 <div id="addonCatalogs"><p class="text-gray-500 text-sm">Loading community catalogs...</p></div>
 </section>
 </main>
-<footer class="px-4 py-8 border-t border-gray-800 text-center text-xs text-gray-500">This product uses the TMDB API but is not endorsed or certified by TMDB. Metadata and provider availability are supplied by TMDB and may vary by region. <a class="underline" href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a></footer>
+<footer class="px-4 py-8 border-t border-gray-800 text-center text-xs text-gray-500">This product uses the TMDB API but is not endorsed or certified by TMDB. Metadata and provider availability are supplied by TMDB and may vary by region. <a class="underline" href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> · Streaming availability by <a class="underline" href="https://www.movieofthenight.com/" target="_blank" rel="noopener">Movie of the Night</a></footer>
 
 <div id="myLibraryModal" class="modal hidden"><div class="max-w-3xl mx-auto bg-gray-900 p-5 rounded-xl my-5"><div class="flex justify-between items-center gap-3"><h2 class="text-2xl font-bold red">My Library</h2><button class="btn2" onclick="closeMyLibrary()">✕</button></div><div class="flex flex-wrap gap-2 mt-4"><button class="btn2 text-sm" onclick="exportPersonalLibrary()">Export Backup</button><button class="btn2 text-sm" onclick="document.getElementById('personalLibraryImport').click()">Import Backup</button><input id="personalLibraryImport" type="file" accept="application/json,.json" class="hidden" onchange="importPersonalLibrary(event)"></div><p id="personalLibraryBackupMessage" class="text-xs text-gray-500 mt-2">Backup your watchlists to move them to another browser or device.</p><div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-5"><section><h3 class="font-bold mb-3">Plan to Watch</h3><div id="personalWatchlist" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">Watching</h3><div id="personalWatching" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">Completed</h3><div id="personalWatched" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">On Hold</h3><div id="personalOnHold" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">Dropped</h3><div id="personalDropped" class="space-y-2"></div></section></div><p class="text-xs text-gray-500 mt-5">Your personal lists are saved in this browser on this device.</p></div></div>
 
@@ -545,12 +545,41 @@ el("detailContent").innerHTML=`
 <div id="personalTitleActions" class="flex flex-wrap gap-2 mt-5"></div>
 <div class="flex flex-wrap gap-2 mt-3">${m.watch_url?`<a class="btn" target="_blank" rel="noopener" href="${escapeHTML(m.watch_url)}">WATCH NOW</a>`:""}${m.trailer_url?`<a class="btn2" target="_blank" rel="noopener" href="${escapeHTML(m.trailer_url)}">TRAILER</a>`:""}</div>
 <div class="mt-6"><h3 class="font-bold text-lg">Available authorized sources</h3><div id="publicMovieSources" class="space-y-2 mt-3"><p class="text-gray-500 text-sm">Loading sources...</p></div></div>
+<div class="mt-6"><h3 class="font-bold text-lg">Where to Watch · India</h3><div id="movieOfNightSources" class="space-y-2 mt-3"><p class="text-gray-500 text-sm">Loading India availability...</p></div></div>
 </div>
 </div>`;
 el("detailModal").classList.remove("hidden");
 renderPersonalButtons();
 loadPublicMovieSources(m.id);
+loadMovieOfNightSources(m.title,m.release_year,m.category);
 }
+async function loadMovieOfNightSources(title,year,category){
+const host=el("movieOfNightSources");if(!host)return;
+host.innerHTML='<p class="text-sm text-gray-400">Checking India streaming availability...</p>';
+try{
+const showType=category==="Movie"?"movie":(["Web Series","Anime"].includes(category)?"series":"");
+const {data,error}=await db.functions.invoke("movie-of-night-watch",{body:{title:String(title||""),year:Number(year)||null,show_type:showType}});
+if(error)throw error;
+if(!data?.success)throw new Error(data?.error||"Lookup failed");
+const results=Array.isArray(data.results)?data.results:[];
+const withOptions=results.filter(x=>Array.isArray(x.options)&&x.options.length);
+if(!withOptions.length){
+host.innerHTML='<p class="text-sm text-gray-400">No India streaming service listing found for this title.</p>';
+return;
+}
+host.innerHTML='<p class="text-xs text-amber-300 mb-3">India availability · Not Bangladesh availability</p>'+withOptions.map(function(show){
+return '<div class="mb-4"><p class="font-semibold text-sm mb-2">'+escapeHTML(show.title)+' '+(show.year?'('+escapeHTML(String(show.year))+')':'')+'</p><div class="space-y-2">'+show.options.map(function(option){
+const type=String(option.type||"").replace(/_/g," ");
+const logo=option.logo?'<img class="w-8 h-8 object-contain rounded bg-white p-1" src="'+escapeHTML(option.logo)+'" alt="" onerror="this.style.display=\'none\'">':'';
+return '<div class="bg-gray-800 rounded-lg p-3 flex items-center justify-between gap-3">'+logo+'<div class="min-w-0 flex-1"><b class="text-sm">'+escapeHTML(option.service)+'</b><p class="text-xs text-gray-400">'+escapeHTML(type)+(option.quality?' · '+escapeHTML(option.quality.toUpperCase()):'')+(option.price?' · '+escapeHTML(option.price):'')+'</p></div><a class="btn text-xs whitespace-nowrap" href="'+escapeHTML(option.videoLink||option.link)+'" target="_blank" rel="noopener noreferrer">WATCH</a></div>';
+}).join("")+'</div></div>';
+}).join("")+'<p class="text-xs text-gray-500 mt-3">Streaming data by <a class="underline" href="https://www.movieofthenight.com/" target="_blank" rel="noopener noreferrer">Movie of the Night</a>.</p>';
+}catch(error){
+console.warn("Movie of the Night lookup failed:",error);
+host.innerHTML='<p class="text-sm text-gray-400">India streaming availability is temporarily unavailable. Check that the API key secret is saved as MOVIE_OF_NIGHT_API_KEY.</p>';
+}
+}
+
 async function loadPublicMovieSources(movieId){
 const host=el("publicMovieSources");if(!host)return;
 const r=await db.from("movie_sources").select("id,label,url,source_type,access_note").eq("movie_id",movieId).eq("is_active",true).eq("rights_confirmed",true).order("display_order").order("id");
