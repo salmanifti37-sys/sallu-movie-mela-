@@ -48,6 +48,7 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 <div class="flex flex-wrap items-center justify-between gap-3 mb-4"><h2 id="tmdbBrowseTitle" class="text-xl font-bold">Discover on TMDB</h2><div class="flex flex-wrap gap-2"><button class="btn2 text-sm" onclick="loadTMDBBrowse('trending')">Trending</button><button class="btn2 text-sm" onclick="loadTMDBBrowse('popular-movies')">Popular Movies</button><button class="btn2 text-sm" onclick="loadTMDBBrowse('popular-tv')">Popular Series</button></div></div>
 <div id="tmdbBrowseResults" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4"><p class="text-gray-500 text-sm">Loading discovery...</p></div><p id="tmdbBrowseMessage" class="text-gray-500 text-xs mt-2">Metadata and discovery powered by TMDB. Availability depends on your region and provider.</p>
 </section>
+<section id="aniListSection" class="mt-10"><div class="flex flex-wrap justify-between items-center gap-3 mb-3"><h2 class="text-xl font-bold">Discover Anime · AniList</h2><span class="text-xs text-gray-500">Anime metadata</span></div><div class="flex gap-2"><input id="aniListPublicQuery" class="!my-0" placeholder="Search anime (e.g. Naruto, One Piece)"><button class="btn" onclick="searchAniListPublic()">Search</button></div><div id="aniListPublicMessage" class="text-xs text-gray-500 mt-2">Search AniList to discover anime and save them to your personal library.</div><div id="aniListPublicResults" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 mt-3"></div></section>
 <div id="tmdbPublicSection" class="mt-6 hidden"><h2 class="text-lg font-bold mb-3">More results from TMDB</h2><div id="tmdbPublicResults" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4"></div><p id="tmdbPublicMessage" class="text-gray-500 text-xs mt-2"></p></div>
 <section id="addonCatalogSection" class="mt-10 space-y-8">
 <div id="addonCatalogs"><p class="text-gray-500 text-sm">Loading community catalogs...</p></div>
@@ -55,7 +56,7 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 </main>
 <footer class="px-4 py-8 border-t border-gray-800 text-center text-xs text-gray-500">This product uses the TMDB API but is not endorsed or certified by TMDB. Metadata and provider availability are supplied by TMDB and may vary by region. <a class="underline" href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a></footer>
 
-<div id="myLibraryModal" class="modal hidden"><div class="max-w-3xl mx-auto bg-gray-900 p-5 rounded-xl my-5"><div class="flex justify-between items-center"><h2 class="text-2xl font-bold red">My Library</h2><button class="btn2" onclick="closeMyLibrary()">✕</button></div><div class="grid md:grid-cols-2 gap-5 mt-5"><section><h3 class="font-bold mb-3">Watchlist</h3><div id="personalWatchlist" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">Watched</h3><div id="personalWatched" class="space-y-2"></div></section></div><p class="text-xs text-gray-500 mt-5">Your personal lists are saved in this browser on this device.</p></div></div>
+<div id="myLibraryModal" class="modal hidden"><div class="max-w-3xl mx-auto bg-gray-900 p-5 rounded-xl my-5"><div class="flex justify-between items-center"><h2 class="text-2xl font-bold red">My Library</h2><button class="btn2" onclick="closeMyLibrary()">✕</button></div><div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-5"><section><h3 class="font-bold mb-3">Plan to Watch</h3><div id="personalWatchlist" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">Watching</h3><div id="personalWatching" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">Completed</h3><div id="personalWatched" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">On Hold</h3><div id="personalOnHold" class="space-y-2"></div></section><section><h3 class="font-bold mb-3">Dropped</h3><div id="personalDropped" class="space-y-2"></div></section></div><p class="text-xs text-gray-500 mt-5">Your personal lists are saved in this browser on this device.</p></div></div>
 
 <div id="detailModal" class="modal hidden">
 <div class="max-w-2xl mx-auto bg-gray-900 p-5 rounded-xl mt-8">
@@ -99,9 +100,9 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 
 <h3 class="red font-bold mt-5">TMDB AUTO SEARCH</h3>
 <input id="tmdbQuery" placeholder="Search movie or series name">
-<button class="btn w-full" onclick="searchTMDB()">Search TMDB</button>
+<div class="flex gap-2"><button class="btn flex-1" onclick="searchTMDB()">Search TMDB</button><button class="btn2 flex-1" onclick="searchAniListAdmin()">Search AniList</button></div>
 <p id="tmdbMessage" class="text-sm text-gray-400 mt-2"></p>
-<div id="tmdbResults" class="space-y-2 mt-3"></div>
+<div id="tmdbResults" class="space-y-2 mt-3"></div><p id="aniListAdminMessage" class="text-sm text-gray-400 mt-3"></p><div id="aniListAdminResults" class="space-y-2 mt-2"></div>
 
 <hr class="border-gray-700 my-5">
 
@@ -191,6 +192,9 @@ let editingId = null;
 let currentPersonalTitle = null;
 const PERSONAL_WATCHLIST_KEY = "sallumoviemela_watchlist_v1";
 const PERSONAL_WATCHED_KEY = "sallumoviemela_watched_v1";
+const PERSONAL_WATCHING_KEY = "sallumoviemela_watching_v1";
+const PERSONAL_ONHOLD_KEY = "sallumoviemela_onhold_v1";
+const PERSONAL_DROPPED_KEY = "sallumoviemela_dropped_v1";
 
 const el = id => document.getElementById(id);
 
@@ -368,35 +372,95 @@ function writePersonalList(key,items){
 try{localStorage.setItem(key,JSON.stringify(items));}catch(error){console.warn("Personal library storage unavailable:",error);}
 }
 function personalKey(item){return String(item?.key||((item?.media_type&&item?.id)?"tmdb:"+item.media_type+":"+item.id:"local:"+item?.id));}
+const PERSONAL_LIST_KEYS={watchlist:PERSONAL_WATCHLIST_KEY,watching:PERSONAL_WATCHING_KEY,completed:PERSONAL_WATCHED_KEY,onhold:PERSONAL_ONHOLD_KEY,dropped:PERSONAL_DROPPED_KEY};
+function allPersonalKeys(){return Object.values(PERSONAL_LIST_KEYS);}
+function getPersonalStatus(item){
+for(const [status,key] of Object.entries(PERSONAL_LIST_KEYS))if(readPersonalList(key).some(x=>personalKey(x)===personalKey(item)))return status;
+return "";
+}
 function setPersonalStatus(status){
-if(!currentPersonalTitle)return;
-const key=personalKey(currentPersonalTitle);
-const listKey=status==="watchlist"?PERSONAL_WATCHLIST_KEY:PERSONAL_WATCHED_KEY;
-const otherKey=status==="watchlist"?PERSONAL_WATCHED_KEY:PERSONAL_WATCHLIST_KEY;
-const list=readPersonalList(listKey);
-const exists=list.some(x=>personalKey(x)===key);
-writePersonalList(listKey,exists?list.filter(x=>personalKey(x)!==key):[...list,currentPersonalTitle].slice(-300));
-writePersonalList(otherKey,readPersonalList(otherKey).filter(x=>personalKey(x)!==key));
-renderPersonalButtons();
+if(!currentPersonalTitle||!PERSONAL_LIST_KEYS[status])return;
+const key=personalKey(currentPersonalTitle),targetKey=PERSONAL_LIST_KEYS[status];
+const already=getPersonalStatus(currentPersonalTitle)===status;
+for(const listKey of allPersonalKeys())writePersonalList(listKey,readPersonalList(listKey).filter(x=>personalKey(x)!==key));
+if(!already)writePersonalList(targetKey,[...readPersonalList(targetKey),currentPersonalTitle].slice(-300));
+renderPersonalButtons();renderPersonalLibrary();
 }
 function renderPersonalButtons(){
 const host=el("personalTitleActions");if(!host||!currentPersonalTitle)return;
-const key=personalKey(currentPersonalTitle);
-const saved=readPersonalList(PERSONAL_WATCHLIST_KEY).some(x=>personalKey(x)===key);
-const watched=readPersonalList(PERSONAL_WATCHED_KEY).some(x=>personalKey(x)===key);
-host.innerHTML='<button class="btn2 text-sm" onclick="setPersonalStatus(\'watchlist\')">'+(saved?"✓ In Watchlist":"+ Watchlist")+'</button><button class="btn2 text-sm" onclick="setPersonalStatus(\'watched\')">'+(watched?"✓ Watched":"+ Mark Watched")+'</button>';
+const status=getPersonalStatus(currentPersonalTitle);
+const buttons=[["watchlist","Plan to Watch"],["watching","Watching"],["completed","Completed"],["onhold","On Hold"],["dropped","Dropped"]];
+host.innerHTML=buttons.map(([key,label])=>'<button class="'+(status===key?"btn":"btn2")+' text-xs" onclick="setPersonalStatus(\''+key+'\')">'+(status===key?"✓ ":"")+label+'</button>').join("");
+if(currentPersonalTitle.media_type==="ANIME"&&status==="watching")host.innerHTML+='<button class="btn2 text-xs" onclick="updateAnimeProgress(\''+escapeHTML(personalKey(currentPersonalTitle))+'\')">Update episode</button>';
+}
+function updateAnimeProgress(key){
+const item=readPersonalList(PERSONAL_WATCHING_KEY).find(x=>personalKey(x)===key);if(!item)return;
+const max=Number(item.episodeCount)||9999;
+const answer=prompt("Which episode have you watched?"+(item.episodeCount?" (total "+item.episodeCount+")":""));
+if(answer===null)return;
+const progress=Number(answer);
+if(!Number.isInteger(progress)||progress<0||progress>max){alert("Enter a valid episode number.");return;}
+writePersonalList(PERSONAL_WATCHING_KEY,readPersonalList(PERSONAL_WATCHING_KEY).map(x=>personalKey(x)===key?{...x,progress}:x));
+if(currentPersonalTitle&&personalKey(currentPersonalTitle)===key)currentPersonalTitle={...currentPersonalTitle,progress};
+renderPersonalLibrary();
 }
 function renderPersonalLibrary(){
-const render=(items,empty)=>items.length?items.map(item=>'<div class="bg-gray-800 p-3 rounded-lg flex items-center gap-3"><img class="w-12 h-16 rounded object-cover" src="'+escapeHTML(item.poster||"https://placehold.co/100x150/191922/ffffff?text=Poster")+'" alt=""><div class="min-w-0 flex-1"><b class="block truncate">'+escapeHTML(item.title||"Untitled")+'</b><p class="text-xs text-gray-400">'+escapeHTML(item.year||"")+' • '+escapeHTML(item.media_type==="tv"?"Series":item.media_type==="movie"?"Movie":"My collection")+'</p></div><button class="btn2 text-xs" onclick="removePersonalTitle(\''+escapeHTML(personalKey(item))+'\')">Remove</button></div>').join(""):'<p class="text-sm text-gray-500">'+empty+'</p>';
-el("personalWatchlist").innerHTML=render(readPersonalList(PERSONAL_WATCHLIST_KEY),"Your watchlist is empty.");
-el("personalWatched").innerHTML=render(readPersonalList(PERSONAL_WATCHED_KEY),"No watched titles saved yet.");
+const render=(items,empty)=>items.length?items.map(item=>'<div class="bg-gray-800 p-3 rounded-lg flex items-center gap-3"><img class="w-12 h-16 rounded object-cover" src="'+escapeHTML(item.poster||"https://placehold.co/100x150/191922/ffffff?text=Poster")+'" alt=""><div class="min-w-0 flex-1"><b class="block truncate">'+escapeHTML(item.title||"Untitled")+'</b><p class="text-xs text-gray-400">'+escapeHTML(item.year||"")+' • '+escapeHTML(item.media_type==="ANIME"?"Anime":item.media_type==="tv"?"Series":item.media_type==="movie"?"Movie":"My collection")+'</p>'+(item.progress!==undefined?'<p class="text-xs text-gray-300">Episode '+Number(item.progress)+(item.episodeCount?' / '+Number(item.episodeCount):"")+'</p>':"")+'</div>'+(item.media_type==="ANIME"?'<button class="btn2 text-xs" onclick="updateAnimeProgress(\''+escapeHTML(personalKey(item))+'\')">Ep.</button>':"")+'<button class="btn2 text-xs" onclick="removePersonalTitle(\''+escapeHTML(personalKey(item))+'\')">Remove</button></div>').join(""):'<p class="text-sm text-gray-500">'+empty+'</p>';
+el("personalWatchlist").innerHTML=render(readPersonalList(PERSONAL_WATCHLIST_KEY),"Nothing planned yet.");
+el("personalWatching").innerHTML=render(readPersonalList(PERSONAL_WATCHING_KEY),"Nothing in progress.");
+el("personalWatched").innerHTML=render(readPersonalList(PERSONAL_WATCHED_KEY),"No completed titles yet.");
+el("personalOnHold").innerHTML=render(readPersonalList(PERSONAL_ONHOLD_KEY),"Nothing on hold.");
+el("personalDropped").innerHTML=render(readPersonalList(PERSONAL_DROPPED_KEY),"Nothing dropped.");
 }
 function removePersonalTitle(key){
-for(const listKey of [PERSONAL_WATCHLIST_KEY,PERSONAL_WATCHED_KEY])writePersonalList(listKey,readPersonalList(listKey).filter(x=>personalKey(x)!==key));
+for(const listKey of allPersonalKeys())writePersonalList(listKey,readPersonalList(listKey).filter(x=>personalKey(x)!==key));
 renderPersonalLibrary();renderPersonalButtons();
 }
 function openMyLibrary(){renderPersonalLibrary();el("myLibraryModal").classList.remove("hidden");}
 function closeMyLibrary(){el("myLibraryModal").classList.add("hidden");}
+
+async function aniListSearch(query){
+const gql='query ($search: String) { Page(page: 1, perPage: 12) { media(search: $search, type: ANIME, isAdult: false, sort: [SEARCH_MATCH]) { id title { romaji english native } description(asHtml: false) startDate { year } coverImage { large } episodes format status averageScore genres } } }';
+const response=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:gql,variables:{search:query}})});
+if(!response.ok)throw new Error("AniList request failed ("+response.status+")");
+const data=await response.json();return data?.data?.Page?.media||[];
+}
+function aniListTitle(item){return item?.title?.english||item?.title?.romaji||item?.title?.native||"Untitled Anime";}
+function aniListDescription(item){return String(item?.description||"").replace(/<br\s*\/?\s*>/gi,"\n").replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#039;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/\s+/g," ").trim();}
+function aniListPersonalItem(item){return {key:"anilist:"+item.id,id:item.id,media_type:"ANIME",title:aniListTitle(item),year:item.startDate?.year||"",poster:item.coverImage?.large||"",overview:aniListDescription(item),episodeCount:item.episodes||null,genres:item.genres||[],format:item.format||"",averageScore:item.averageScore||null};}
+function showAniListDetails(index){
+const item=window.aniListPublicResults?.[index];if(!item)return;
+currentPersonalTitle=aniListPersonalItem(item);
+el("detailContent").innerHTML='<div class="grid sm:grid-cols-3 gap-5"><img class="w-full rounded-lg" src="'+escapeHTML(currentPersonalTitle.poster)+'" alt=""><div class="sm:col-span-2"><h2 class="text-2xl font-bold">'+escapeHTML(currentPersonalTitle.title)+'</h2><p class="text-gray-400 mt-2">'+escapeHTML(currentPersonalTitle.year)+' • '+escapeHTML(item.format||"Anime")+' • AniList</p><p class="text-sm text-gray-400 mt-2">'+escapeHTML((item.genres||[]).join(" • "))+'</p><p class="text-sm text-gray-400 mt-2">'+(item.episodes?Number(item.episodes)+' episodes • ':"")+(item.averageScore?'Score '+(Number(item.averageScore)/10).toFixed(1)+'/10':"")+'</p><p class="mt-4 text-gray-300">'+escapeHTML(currentPersonalTitle.overview||"No synopsis available.")+'</p><div id="personalTitleActions" class="flex flex-wrap gap-2 mt-5"></div><p class="text-xs text-gray-500 mt-5">Anime metadata supplied by AniList. Availability is not guaranteed.</p></div></div>';
+el("detailModal").classList.remove("hidden");renderPersonalButtons();
+}
+async function searchAniListPublic(){
+const query=el("aniListPublicQuery").value.trim();
+if(query.length<2){el("aniListPublicMessage").textContent="Enter at least 2 characters.";return;}
+el("aniListPublicMessage").textContent="Searching AniList...";el("aniListPublicResults").innerHTML="";
+try{
+const results=await aniListSearch(query);window.aniListPublicResults=results;
+el("aniListPublicMessage").textContent=results.length?results.length+" anime results.":"No anime found.";
+el("aniListPublicResults").innerHTML=results.map((item,index)=>'<article class="card cursor-pointer" onclick="showAniListDetails('+index+')"><img class="poster" loading="lazy" src="'+escapeHTML(item.coverImage?.large||"https://placehold.co/300x450/191922/ffffff?text=No+Poster")+'" alt=""><div class="p-3"><h3 class="font-bold truncate">'+escapeHTML(aniListTitle(item))+'</h3><p class="text-gray-400 text-xs mt-1">'+escapeHTML(item.startDate?.year||"")+' • '+escapeHTML(item.format||"Anime")+'</p></div></article>').join("");
+}catch(error){el("aniListPublicMessage").textContent="AniList search is temporarily unavailable.";console.warn(error);}
+}
+async function searchAniListAdmin(){
+const query=el("tmdbQuery").value.trim();
+if(query.length<2){el("aniListAdminMessage").textContent="Enter at least 2 characters in the title search box.";return;}
+el("aniListAdminMessage").textContent="Searching AniList...";el("aniListAdminResults").innerHTML="";
+try{
+const results=await aniListSearch(query);window.aniListAdminResults=results;
+el("aniListAdminMessage").textContent=results.length?"Select an anime to autofill.":"No anime found.";
+el("aniListAdminResults").innerHTML=results.map((item,index)=>'<button class="w-full text-left bg-gray-800 p-3 rounded-lg flex gap-3" onclick="selectAniListAdmin('+index+')"><img class="w-14 h-20 object-cover rounded" src="'+escapeHTML(item.coverImage?.large||"https://placehold.co/100x150")+'" alt=""><span><b>'+escapeHTML(aniListTitle(item))+'</b><br><small class="text-gray-400">'+escapeHTML(item.startDate?.year||"")+' • '+escapeHTML(item.format||"")+' • '+(item.episodes||"?")+' eps</small><br><small class="text-gray-400">'+escapeHTML(aniListDescription(item).slice(0,130))+'</small></span></button>').join("");
+}catch(error){el("aniListAdminMessage").textContent="AniList search failed. Try again.";console.warn(error);}
+}
+function selectAniListAdmin(index){
+const item=window.aniListAdminResults?.[index];if(!item)return;
+el("title").value=aniListTitle(item);el("releaseYear").value=item.startDate?.year||"";
+el("posterUrl").value=item.coverImage?.large||"";el("description").value=aniListDescription(item);
+el("category").value="Anime";el("language").value="Japanese";el("genre").value=(item.genres||[]).join(", ");
+el("aniListAdminMessage").textContent="AniList metadata filled. Check details before saving.";
+}
 
 async function loadWatchProviders(mediaType,id,region){
 const host=el("watchProviderResults");if(!host)return;
