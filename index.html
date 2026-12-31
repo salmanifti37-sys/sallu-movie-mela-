@@ -708,11 +708,11 @@ return !terms.length||terms.every(term=>haystack.includes(term));
 function displayAddonBrand(value){
 const original=String(value||"");
 return original
-.replace(/İzlemeli\\.com Katalog/gi,"SalluVerse Catalog")
-.replace(/🎬\\s*İzlemeli\\.com Picks/gi,"🎬 SalluVerse Picks")
-.replace(/İzlemeli\\.com Picks/gi,"SalluVerse Picks")
-.replace(/İzlemeli\\.com/gi,"SalluVerse")
-.replace(/izlemeli\\.com/gi,"SalluVerse")
+.replace(/İzlemeli\.com Katalog/gi,"SalluVerse Catalog")
+.replace(/🎬\s*İzlemeli\.com Picks/gi,"🎬 SalluVerse Picks")
+.replace(/İzlemeli\.com Picks/gi,"SalluVerse Picks")
+.replace(/İzlemeli\.com/gi,"SalluVerse")
+.replace(/izlemeli\.com/gi,"SalluVerse")
 .replace(/Send Yours/gi,"Suggest a Title");
 }
 
