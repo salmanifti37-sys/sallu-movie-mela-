@@ -659,7 +659,7 @@ return url.toLowerCase().replace(/^https?:\/\//,"").replace(/[^a-z0-9]+/g,"-").r
 async function loadRepository(){
 if(!currentUser||!(await isAdmin(currentUser))){el("repoMessage").textContent="Admin login required.";return;}
 const input=el("repoUrl").value.trim();
-if(/github\\.com\\/D3adlyRocket\\/All-in-One-Nuvio|D3adlyRocket.*All-in-One-Nuvio/i.test(input)){
+if(/github\.com\/D3adlyRocket\/All-in-One-Nuvio|D3adlyRocket.*All-in-One-Nuvio/i.test(input)){
 el("repoMessage").textContent="Detected: Nuvio local-scraper repository. It cannot provide SalluVerse playback links; this import is not supported.";
 el("repoInfo").innerHTML='<div class="bg-yellow-950 border border-yellow-800 p-3 rounded-lg text-yellow-200">This repository is designed for the Nuvio app runtime, not the SalluVerse catalog API. No provider scripts will be imported or executed.</div>';
 return;
