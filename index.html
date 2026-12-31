@@ -44,6 +44,9 @@ input,select,textarea{background:#191922!important;color:white!important;border:
 <div id="movieGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
 <p class="text-gray-400">Loading...</p>
 </div>
+<section id="addonCatalogSection" class="mt-10 space-y-8">
+<div id="addonCatalogs"><p class="text-gray-500 text-sm">Loading community catalogs...</p></div>
+</section>
 </main>
 
 <div id="detailModal" class="modal hidden">
@@ -183,6 +186,7 @@ return;
 }
 movies=data||[];
 renderMovies();
+loadAddonCatalogs();
 }
 
 async function loadAdminMovies(){
@@ -564,6 +568,7 @@ el("repoInfo").innerHTML=`
 ${a.download_url?`<a class="text-red-300 underline text-sm" target="_blank" rel="noopener noreferrer" href="${escapeHTML(a.download_url)}">Addon download/source link</a>`:"<p class='text-gray-500 text-xs mt-1'>No direct download URL in manifest.</p>"}
 </div>`).join("");
 await loadInstalledAddons();
+loadAddonCatalogs();
 }
 
 async function loadInstalledAddons(){
@@ -590,11 +595,98 @@ ${a.manifest_url?`<a class="btn2 text-sm" target="_blank" rel="noopener noreferr
 </div>`).join("");
 }
 
+
+/* NUVIO / STREMIO CATALOG + METADATA PROTOCOL (read-only; no stream execution) */
+function addonResourceUrl(manifestUrl,resource,type,id,extra){
+const u=new URL(manifestUrl);
+const query=u.search;
+let base=u.origin+u.pathname.replace(/manifest\\.json$/i,"").replace(/\\/$/,"");
+let path="/"+resource+"/"+encodeURIComponent(type)+"/"+encodeURIComponent(id);
+if(extra)path+="/"+extra;
+return base+path+".json"+query;
+}
+async function fetchAddonJson(url){
+const response=await fetch(url,{method:"GET",headers:{Accept:"application/json"}});
+if(!response.ok)throw new Error("HTTP "+response.status);
+return await response.json();
+}
+async function loadAddonCatalogs(){
+const host=el("addonCatalogs");
+if(!host)return;
+host.innerHTML='<p class="text-gray-500 text-sm">Loading community catalogs...</p>';
+try{
+const {data,error}=await db.from("plugin_settings").select("name,manifest_url,enabled").eq("enabled",true).not("manifest_url","is",null).order("name");
+if(error)throw error;
+const installed=(data||[]).filter(x=>safeUrl(x.manifest_url));
+if(!installed.length){host.innerHTML="";return;}
+const sections=[];
+for(const addon of installed.slice(0,8)){
+try{
+const manifestUrl=safeUrl(addon.manifest_url);
+const manifest=await fetchAddonJson(manifestUrl);
+if(!manifest||!Array.isArray(manifest.catalogs))continue;
+const catalogs=[];
+for(const catalog of manifest.catalogs.slice(0,12)){
+if(!catalog||!catalog.id||!catalog.type||!catalog.name)continue;
+if(Array.isArray(catalog.extra)&&catalog.extra.some(x=>x&&x.name==="search"&&x.isRequired))continue;
+const payload=await fetchAddonJson(addonResourceUrl(manifestUrl,"catalog",catalog.type,catalog.id));
+const metas=Array.isArray(payload.metas)?payload.metas:[];
+if(metas.length)catalogs.push({name:catalog.name,type:catalog.type,items:metas.slice(0,18),manifestUrl});
+}
+if(catalogs.length)sections.push({name:manifest.name||addon.name,catalogs});
+}catch(err){console.warn("Addon catalog unavailable:",addon.name,err);}
+}
+if(!sections.length){host.innerHTML='<p class="text-gray-500 text-sm">No compatible catalogs could be loaded. The addon server may not support browser CORS or the standard catalog protocol.</p>';return;}
+host.innerHTML=sections.map(section=>`
+<div class="space-y-4">
+<h2 class="text-xl font-bold red">${escapeHTML(section.name)}</h2>
+${section.catalogs.map(c=>`
+<div>
+<h3 class="font-bold mb-3">${escapeHTML(c.name)}</h3>
+<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+${c.items.map(item=>`
+<article class="card cursor-pointer" onclick="showAddonDetails('${encodeURIComponent(c.manifestUrl)}','${escapeHTML(c.type)}','${encodeURIComponent(item.id||"")}')">
+<img class="poster" loading="lazy" src="${escapeHTML(safeUrl(item.poster)||"https://placehold.co/300x450/191922/ffffff?text=No+Poster")}" alt="${escapeHTML(item.name||item.title||"Catalog item")}" onerror="this.src='https://placehold.co/300x450/191922/ffffff?text=No+Poster'">
+<div class="p-3"><h4 class="font-bold truncate">${escapeHTML(item.name||item.title||"Untitled")}</h4><p class="text-gray-400 text-xs mt-1">${escapeHTML(item.releaseInfo||item.year||"")}</p></div>
+</article>`).join("")}
+</div>
+</div>`).join("")}
+</div>`).join("");
+}catch(err){
+console.error("Addon catalogs failed:",err);
+host.innerHTML='<p class="text-gray-500 text-sm">Community catalogs could not be loaded.</p>';
+}
+}
+async function showAddonDetails(encodedManifest,type,encodedId){
+const manifestUrl=decodeURIComponent(encodedManifest);
+const id=decodeURIComponent(encodedId);
+el("detailContent").innerHTML='<p class="text-gray-300">Loading addon metadata...</p>';
+el("detailModal").classList.remove("hidden");
+try{
+const payload=await fetchAddonJson(addonResourceUrl(manifestUrl,"meta",type,id));
+const m=payload.meta||payload;
+const poster=safeUrl(m.poster)||"https://placehold.co/300x450/191922/ffffff?text=No+Poster";
+el("detailContent").innerHTML=`
+<div class="grid sm:grid-cols-3 gap-5">
+<img class="w-full rounded-lg" src="${escapeHTML(poster)}" alt="">
+<div class="sm:col-span-2">
+<h2 class="text-2xl font-bold">${escapeHTML(m.name||m.title||"Title details")}</h2>
+<p class="text-gray-400 mt-2">${escapeHTML(m.releaseInfo||m.year||"")} • ${escapeHTML(type)}</p>
+<p class="mt-4 text-gray-300">${escapeHTML(m.description||"No description available.")}</p>
+<p class="text-xs text-gray-500 mt-5">Catalog metadata provided by the selected addon. Playback is not provided by this integration.</p>
+</div></div>`;
+}catch(err){
+el("detailContent").innerHTML='<p class="text-red-300">Could not load metadata. This addon may not support the standard meta endpoint or browser CORS.</p>';
+console.error(err);
+}
+}
+
 async function toggleAddon(id,enabled){
 if(!currentUser||!(await isAdmin(currentUser)))return;
 const {error}=await db.from("plugin_settings").update({enabled,updated_at:new Date().toISOString()}).eq("provider_id",id);
 if(error){alert("Could not update addon: "+error.message);return;}
 await loadInstalledAddons();
+loadAddonCatalogs();
 }
 
 db.auth.onAuthStateChange((_event,session)=>{
